@@ -1,0 +1,51 @@
+﻿# SegFormer-B2 (MiT-B2 encoder, ImageNet pretrained).
+model:
+  name: segformer
+  arch: Segformer
+  encoder: mit_b2
+  encoder_weights: imagenet
+  in_channels: 3
+  classes: 1
+  activation: null
+
+training:
+  epochs: 50
+  batch_size: 4          # smaller batch: transformer + 512x512 + 6GB VRAM
+  num_workers: 4
+  lr: 1.0e-4
+  weight_decay: 1.0e-4
+  scheduler: cosine
+  warmup_epochs: 3       # slightly longer warmup for transformer stability
+  amp: true
+  grad_accum_steps: 2
+  early_stopping:
+    patience: 10
+    monitor: val_iou
+    mode: max
+  seed: 42
+
+data:
+  dataset: inria
+  root: ${DATA_DIR}/raw/inria
+  processed_dir: ${DATA_DIR}/processed
+  splits_dir: ${DATA_DIR}/splits
+  tile_size: 512
+  inference_overlap: 64
+  val_fraction: 0.20
+  augmentation:
+    hflip: 0.5
+    vflip: 0.5
+    rotate90: 0.5
+    color_jitter:
+      brightness: 0.1
+      contrast: 0.1
+      saturation: 0.1
+      hue: 0.02
+
+loss:
+  bce_weight: 0.5
+  dice_weight: 0.5
+
+output:
+  checkpoints_dir: ${CHECKPOINTS_DIR}/${model.name}
+  logs_dir: ${LOGS_DIR}/${model.name}

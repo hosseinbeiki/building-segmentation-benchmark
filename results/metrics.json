@@ -1,0 +1,17 @@
+[
+  {
+    "model": "unet_dryrun",
+    "split": "val",
+    "n_tiles": 9,
+    "iou": 0.369316,
+    "dice": 0.522061,
+    "precision": 0.369375,
+    "recall": 0.99979,
+    "boundary_iou": 0.005024,
+    "inference_ms_per_tile": 32.897,
+    "total_time_s": 0.296,
+    "params": 14328209,
+    "size_mb": 54.66,
+    "checkpoint": "checkpoints/dryrun/best.pt"
+  }
+]

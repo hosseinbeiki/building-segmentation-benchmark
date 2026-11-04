@@ -1,0 +1,26 @@
+﻿# SAM-Geo (zero-shot; no fine-tuning).
+model:
+  name: samgeo
+  arch: samgeo
+  variant: sam2_hiera_large
+  checkpoint_path: null     # use package default
+
+eval:
+  tile_size: 512
+  overlap: 64
+  batch_size: 1
+  device: cuda
+  # Sweep probability thresholds (SAM outputs masks; we binarize at threshold)
+  thresholds: [0.5, 0.6, 0.7]
+  # Scope: SAM-Geo is evaluated on a sample of test tiles, not the full set.
+  num_test_tiles: 20
+  seed: 42
+
+data:
+  dataset: inria
+  root: ${DATA_DIR}/raw/inria
+  processed_dir: ${DATA_DIR}/processed
+  splits_dir: ${DATA_DIR}/splits
+
+output:
+  logs_dir: ${LOGS_DIR}/${model.name}

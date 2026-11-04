@@ -1,0 +1,2 @@
+model,split,n_tiles,iou,dice,precision,recall,boundary_iou,inference_ms_per_tile,total_time_s,params,size_mb,checkpoint
+unet_dryrun,val,9,0.369316,0.522061,0.369375,0.99979,0.005024,32.897,0.296,14328209,54.66,checkpoints/dryrun/best.pt

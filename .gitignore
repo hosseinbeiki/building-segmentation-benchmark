@@ -1,0 +1,66 @@
+﻿# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+.venv/
+venv/
+env/
+ENV/
+.env
+.ipynb_checkpoints/
+
+# ---------- Data (large, licensed - not tracked) ----------
+data/*
+!data/.gitkeep
+!data/README.md
+
+# ---------- Model checkpoints & weights ----------
+checkpoints/*
+!checkpoints/.gitkeep
+*.pth
+*.pt
+*.ckpt
+*.safetensors
+
+# ---------- Logs / experiment runs ----------
+logs/*
+!logs/.gitkeep
+*.log
+runs/
+tensorboard/
+lightning_logs/
+
+# ---------- Results (bulk image outputs ignored; small CSVs tracked) ----------
+results/figures/*
+!results/figures/.gitkeep
+results/maps/*
+!results/maps/.gitkeep
+results/*.png
+results/*.jpg
+results/*.jpeg
+results/*.tif
+results/*.tiff
+results/*.pdf
+
+# ---------- OS ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------- IDE ----------
+.vscode/
+.idea/
+
+# ---------- Temp ----------
+*.tmp
+*.bak
+~$*
+
+# ---------- External caches (HF, torch, matplotlib) ----------
+_cache/
+
+# ---------- Offline wheels (large - not tracked) ----------
+wheels/
+*.whl
