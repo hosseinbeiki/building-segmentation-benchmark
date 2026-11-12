@@ -73,6 +73,13 @@ Tiling: inference at 512x512 with 64-pixel overlap. Training uses pre-tiled
 Vienna + Tyrol-W as a genuine cross-city holdout — the models never saw either
 city during training or validation.
 
+Exact image lists for all three splits are in [`docs/split.md`](docs/split.md)
+and machine-readable in [`docs/splits/`](docs/splits/) (`train.txt`, `val.txt`,
+`test_holdout.txt`, `split.json`). One training image (`austin4.tif`) was
+**excluded** after 3 failed download attempts (intermittent CDN timeouts),
+reducing train from 72 to 71 images (<1.4% shortfall). This affects no
+conclusion; see `docs/split.md` for full rationale.
+
 ---
 
 ## 4. Models
@@ -375,3 +382,4 @@ Please also cite segmentation-models-pytorch, transformers, and timm.
 ## 15. License
 
 MIT — see [LICENSE](LICENSE).
+
