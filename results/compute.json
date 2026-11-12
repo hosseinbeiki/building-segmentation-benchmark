@@ -1,0 +1,26 @@
+[
+  {
+    "model": "unet",
+    "params_m": 24.44,
+    "size_mb": 93.22,
+    "flops": 31343771648,
+    "flops_g": 31.34,
+    "peak_mem_mb": 193.0
+  },
+  {
+    "model": "unetpp",
+    "params_m": 26.08,
+    "size_mb": 99.48,
+    "flops": 73700999168,
+    "flops_g": 73.7,
+    "peak_mem_mb": 456.7
+  },
+  {
+    "model": "segformer",
+    "params_m": 24.72,
+    "size_mb": 94.31,
+    "flops": 25230917632,
+    "flops_g": 25.23,
+    "peak_mem_mb": 291.7
+  }
+]

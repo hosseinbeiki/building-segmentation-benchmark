@@ -86,13 +86,27 @@ conclusion; see `docs/split.md` for full rationale.
 
 ## 4. Models
 
-| # | Model | Params | Size (MB) | Library |
-|---|---|---|---|---|
-| 1 | **U-Net** (ResNet-34) | 24.4 M | 93.2 | segmentation-models-pytorch 0.4.0 |
-| 2 | **U-Net++** (ResNet-34) | 26.1 M | 99.5 | segmentation-models-pytorch 0.4.0 |
-| 3 | **SegFormer-B2** (MiT-B2) | 24.7 M | 94.3 | segmentation-models-pytorch 0.4.0 |
+| # | Model | Params (M) | Size (MB) | FLOPs (G) | Peak GPU Mem (MB) | Library |
+|---|---|---|---|---|---|---|
+| 1 | **U-Net** (ResNet-34) | 24.4 | 93.2 | 31.3 | 193 | segmentation-models-pytorch 0.4.0 |
+| 2 | **U-Net++** (ResNet-34) | 26.1 | 99.5 | 73.7 | 457 | segmentation-models-pytorch 0.4.0 |
+| 3 | **SegFormer-B2** (MiT-B2) | 24.7 | 94.3 | 25.2 | 292 | segmentation-models-pytorch 0.4.0 |
 
-All use ImageNet-pretrained encoders.
+All use ImageNet-pretrained encoders. FLOPs and peak GPU memory measured at
+batch=1, 512x512 input on the same RTX 3060 Laptop used for training.
+
+> **FLOPs caveat.** `fvcore` does not count attention operations (`softmax`,
+> multiplicative gating), pooling, or several elementwise operators. This
+> systematically **underestimates SegFormer-B2**, whose transformer blocks are
+> dominated by attention: the reported 25.2 G is a *lower bound*. U-Net and
+> U-Net++ are mostly convolutional, so their counts (31.3 G, 73.7 G) are close
+> to accurate. On this hardware all three fit comfortably in 6 GB VRAM, so
+> memory is the binding deployment constraint, not FLOPs.
+>
+> **Compute efficiency.** U-Net++ costs 2.3x the FLOPs of U-Net (74 G vs 31 G)
+> for a +1.5 pt val IoU gain -- poor efficiency. SegFormer-B2 delivers the
+> highest IoU at the lowest reported FLOPs (even after correcting for the
+> attention underestimate, its true FLOPs are likely below U-Net++).
 
 **SAM-Geo (zero-shot)** was originally in scope but could not be installed on
 Windows (GDAL/rasterio conflicts). Documented in section 13 and `IDEAS.md`.
