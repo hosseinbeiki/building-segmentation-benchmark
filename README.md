@@ -296,6 +296,49 @@ a building, it misses the entire building.**
 SegFormer's worst-5 tiles:
 ![SegFormer failures](docs/figures/r6_failures_segformer.png)
 
+### 10.5 Quantitative error distribution (A4)
+
+Beyond the qualitative categories above, we classify every tile with
+GT buildings (3,695 of 5,184) into one of six categories. This turns the
+qualitative analysis into a measurement.
+
+| Category | U-Net | U-Net++ | SegFormer |
+|---|---|---|---|
+| Well segmented (IoU >= 0.7) | 19.24% | 18.76% | **33.37%** |
+| Small-object failure | 3.68% | 3.84% | 2.98% |
+| FP-dominant | 7.90% | 6.71% | 7.63% |
+| FN-dominant | 54.72% | 58.00% | **33.34%** |
+| Boundary error | 7.36% | 7.39% | **15.67%** |
+| Other | 7.09% | 5.30% | 7.01% |
+
+![Error taxonomy](docs/figures/a4_error_taxonomy.png)
+
+Classification rules (applied in order): empty tiles skipped; well segmented
+if IoU >= 0.7; small-object if GT area < 1,000 px and IoU < 0.4; FP-dominant
+if FP > 500 and FP > 1.5 * FN; FN-dominant if FN > 500 and FN > 1.5 * FP;
+boundary error if IoU >= 0.5 but Boundary IoU < 0.3; otherwise "other".
+
+**Key observations:**
+
+1. **SegFormer almost halves FN-dominant failures** (54.72% -> 33.34%).
+   This is the single largest driver of its +10 pt IoU advantage: it simply
+   misses far fewer buildings. U-Net++ is even more conservative (58.00%).
+
+2. **SegFormer more than doubles boundary-error tiles** (7.36% -> 15.67%).
+   Buildings it finds are often correctly located but less precisely outlined:
+   IoU is above 0.5 while Boundary IoU is below 0.3. This is the expected
+   trade-off for attention-based segmentation (softer decision boundaries).
+
+3. **FP rates are similar** across models (~7-8%). The bright-surface and
+   vehicle false positives from sections 10.1-10.2 are architectural, not
+   specific to one family.
+
+4. **Small-object failure rates are all low** (~3-4%), despite R7 showing
+   that IoU on small buildings is <0.25 for every model. The reconciliation:
+   A4 asks what fraction of *tiles* contains a small building (rare), while
+   R7 asks how well *those* buildings are segmented (poorly).
+
+
 ---
 
 ## 11. Reproducibility (D7)

@@ -1,0 +1,62 @@
+[
+  {
+    "model": "unet",
+    "n_tiles_analyzed": 3695,
+    "counts": {
+      "other": 262,
+      "fp_dominant": 292,
+      "fn_dominant": 2022,
+      "well_segmented": 711,
+      "boundary_error": 272,
+      "small_object_failure": 136
+    },
+    "percentages": {
+      "well_segmented": 19.24,
+      "small_object_failure": 3.68,
+      "fp_dominant": 7.9,
+      "fn_dominant": 54.72,
+      "boundary_error": 7.36,
+      "other": 7.09
+    }
+  },
+  {
+    "model": "unetpp",
+    "n_tiles_analyzed": 3695,
+    "counts": {
+      "other": 196,
+      "fp_dominant": 248,
+      "fn_dominant": 2143,
+      "well_segmented": 693,
+      "small_object_failure": 142,
+      "boundary_error": 273
+    },
+    "percentages": {
+      "well_segmented": 18.76,
+      "small_object_failure": 3.84,
+      "fp_dominant": 6.71,
+      "fn_dominant": 58.0,
+      "boundary_error": 7.39,
+      "other": 5.3
+    }
+  },
+  {
+    "model": "segformer",
+    "n_tiles_analyzed": 3695,
+    "counts": {
+      "other": 259,
+      "fp_dominant": 282,
+      "well_segmented": 1233,
+      "fn_dominant": 1232,
+      "boundary_error": 579,
+      "small_object_failure": 110
+    },
+    "percentages": {
+      "well_segmented": 33.37,
+      "small_object_failure": 2.98,
+      "fp_dominant": 7.63,
+      "fn_dominant": 33.34,
+      "boundary_error": 15.67,
+      "other": 7.01
+    }
+  }
+]
