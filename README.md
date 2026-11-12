@@ -1,208 +1,377 @@
 ﻿# building-segmentation-benchmark
 
-A reproducible benchmark comparing **CNN** (U-Net, U-Net++), **Transformer**
-(SegFormer-B2), and a **zero-shot foundation model** (SAM-Geo) for building
-extraction from high-resolution aerial imagery.
+A reproducible benchmark comparing **CNN** (U-Net, U-Net++), a **Transformer**
+(SegFormer-B2), and their ensemble for building extraction from high-resolution
+aerial imagery, with statistically-grounded evaluation and explicit reporting
+of negative results.
 
-> **Status:** pipeline complete; full training runs and final results are
-> being populated. Sections marked **[TODO]** are pending the real-data runs.
-
----
-
-## 1. Motivation
-
-Building footprint extraction from aerial imagery is a canonical dense-prediction
-task. Architectural families (CNN vs. Transformer vs. foundation models) each
-have strong published claims, but head-to-head evaluations under *identical*
-data, training protocol, and metrics are rare. This repository provides such a
-comparison.
-
-**Scope-locked deliverables** are listed in §8. Anything outside that list
-belongs in `IDEAS.md`, not in this repository.
+> **TL;DR** SegFormer-B2 significantly outperforms both CNN baselines
+> (delta IoU = +0.070 to +0.082, 95% bootstrap CI excludes 0). Naive
+> ensembling and test-time augmentation **hurt** performance — an honest
+> negative result in a field dominated by "X beats Y" claims.
 
 ---
 
-## 2. Datasets
+## 1. Key Findings
 
-| Dataset | Role | Source |
-|---|---|---|
-| **Inria Aerial Image Labeling** | Primary (train / val / test) | <https://project.inria.fr/aerialimagelabeling/> |
-| **WHU Building** *(optional)* | Cross-dataset generalization (Phase 2) | <https://gpcv.whu.edu.cn/data/building_dataset.html> |
+1. **SegFormer-B2 is the strongest model** on both val (Kitsap) and cross-city
+   holdout (Vienna + Tyrol-W):
+   - Val IoU: **0.688** vs 0.604 (U-Net) / 0.619 (U-Net++)
+   - Test holdout IoU: **0.719** vs 0.622 (U-Net) / 0.614 (U-Net++)
+   - Bootstrap test: improvement is **statistically significant** (alpha = 0.05)
 
-See `data/README.md` for the expected directory layout.
+2. **U-Net overfits the training cities most** (generalization gap = +0.120),
+   while **SegFormer generalizes best** (= +0.066); U-Net++ in between (= +0.069).
 
-**Spatial split.** Train/val are separated **by city** (not randomly) to test
-generalization to unseen urban layouts. By default, `kitsap` is held out for
-validation; all remaining cities form the training set.
+3. **SegFormer's advantage is *not* uniform across building sizes.** It dominates
+   on medium buildings (0.596 vs 0.496 U-Net), ties on large buildings
+   (0.655 vs 0.654 U-Net, but U-Net++ wins at 0.697), and **loses to U-Net on
+   small buildings** (0.223 vs 0.248). More nuanced than "transformers are better".
 
-**Tiling.** Inference uses 512×512 tiles with 64 px overlap. Training uses
-random 512×512 crops.
+4. **Naive ensembling hurts** (IoU 0.594 vs 0.688 SegFormer alone, **-13.7%**).
+   When one model dominates, uniform averaging dilutes its confident predictions.
+
+5. **3-way flip TTA hurts SegFormer** (IoU 0.630 vs 0.688, **-5.8%**). The
+   model was trained with flip augmentation, so it is already approximately
+   flip-invariant; TTA only adds boundary noise.
+
+6. **Failures are catastrophic, not partial.** Worst-case tiles typically have
+   IoU around 0.02 (all-or-nothing misses), not 0.3-0.5.
+
+7. **Cross-city holdout (Vienna + Tyrol-W) is *easier* than Kitsap val.**
+   Counter-intuitive but reproducible; Kitsap happens to be a harder domain.
+
+> Points 4 and 5 are *negative* results. We report them prominently.
 
 ---
 
-## 3. Models
+## 2. Motivation
 
-| # | Model | Role | Library |
+Building footprint extraction is a canonical dense-prediction task. Architecture
+families (CNN / Transformer / foundation models) each have strong published
+claims, but head-to-head evaluations under identical data, protocol, and metrics
+are rare. This repository provides such a comparison — with statistical
+significance, per-city generalization, per-size breakdowns, and negative
+results alongside the headline numbers.
+
+---
+
+## 3. Datasets
+
+Primary: **Inria Aerial Image Labeling** (<https://project.inria.fr/aerialimagelabeling/>).
+
+| Split | Cities | Images | Purpose |
 |---|---|---|---|
-| 1 | **U-Net** (ResNet-34) | Classic CNN baseline | `segmentation-models-pytorch` |
-| 2 | **U-Net++** (ResNet-34) | Improved CNN | `segmentation-models-pytorch` |
-| 3 | **SegFormer-B2** | Transformer representative | `segmentation-models-pytorch` |
-| 4 | **SAM-Geo** | Zero-shot foundation model | `segment-geospatial` |
+| Train | Austin, Chicago | 71 | Model fitting |
+| Validation | Kitsap | 36 | Hyperparameter + model selection |
+| Holdout test | Vienna, Tyrol-W | 72 | Final held-out evaluation |
 
-All CNN/Transformer models use **ImageNet-pretrained** encoders. SAM-Geo is
-evaluated **zero-shot** (no fine-tuning).
+Tiling: inference at 512x512 with 64-pixel overlap. Training uses pre-tiled
+512x512 PNGs for speed (`src/prepare_tiles.py`).
+
+**Note:** Inria's official test GT is held for the challenge; we therefore use
+Vienna + Tyrol-W as a genuine cross-city holdout — the models never saw either
+city during training or validation.
 
 ---
 
-## 4. Training protocol (identical for models 1–3)
+## 4. Models
+
+| # | Model | Params | Size (MB) | Library |
+|---|---|---|---|---|
+| 1 | **U-Net** (ResNet-34) | 24.4 M | 93.2 | segmentation-models-pytorch 0.4.0 |
+| 2 | **U-Net++** (ResNet-34) | 26.1 M | 99.5 | segmentation-models-pytorch 0.4.0 |
+| 3 | **SegFormer-B2** (MiT-B2) | 24.7 M | 94.3 | segmentation-models-pytorch 0.4.0 |
+
+All use ImageNet-pretrained encoders.
+
+**SAM-Geo (zero-shot)** was originally in scope but could not be installed on
+Windows (GDAL/rasterio conflicts). Documented in section 13 and `IDEAS.md`.
+
+---
+
+## 5. Training Protocol
 
 | Setting | Value |
 |---|---|
 | Loss | BCE + Dice (0.5 / 0.5) |
-| Optimizer | AdamW, lr = 1e-4, wd = 1e-4 |
-| Scheduler | Linear warmup + cosine decay (per optimizer step) |
-| Max epochs | 50 with early stopping (patience = 10, monitor = `val_iou`) |
-| Batch size | Config-dependent (4 for SegFormer-B2, 8 for CNNs on 6 GB VRAM) |
-| Grad accum | SegFormer uses `grad_accum_steps = 2` to fit 6 GB |
-| Seed | 42 (all models, all runs) |
+| Optimizer | AdamW, lr = 1e-4 (CNN) / 5e-5 (SegFormer) |
+| Weight decay | 1e-4 |
+| Scheduler | Linear warmup + cosine decay |
+| Max epochs | 30 (early stopping patience 10-12) |
+| Batch size | 4 (CNN) / 2 (SegFormer), 6 GB VRAM constraint |
+| Grad accumulation | 2 (CNN) / 4 (SegFormer) |
+| Seed | 42 |
 | Mixed precision | AMP (torch.amp) |
+| Augmentation | hflip + vflip + rotate90 (p=0.5) + mild color jitter |
+
+Hardware: single RTX 3060 Laptop (6 GB).
 
 ---
 
-## 5. Metrics
+## 6. Metrics
 
-- **IoU** — primary segmentation quality.
-- **Dice / F1** — harmonic mean of precision & recall.
-- **Boundary IoU** — IoU restricted to a 5-px band around object boundaries.
-- **Precision / Recall** — class-imbalance and error-type analysis.
-- **Inference latency** — ms per 512×512 tile (batch size 1, GPU).
-- **Model size** — MB of FP32 weights.
-- **Per-city IoU** — generalization across urban layouts.
+- **IoU** — primary (per-tile mean)
+- **Dice / F1** — harmonic mean
+- **Boundary IoU** — IoU within 5-pixel band around boundaries
+- **Precision / Recall**
+- **Inference latency** — ms per 512x512 tile, batch 1
+- **Model size** — MB of FP32 weights
 
----
-
-## 6. Results
-
-> **[TODO]** Table will be populated after full training runs on Inria.
-
-| Model | Params (M) | Size (MB) | IoU | Dice | Boundary IoU | Precision | Recall | ms/tile |
-|---|---|---|---|---|---|---|---|---|
-| U-Net (R34)      | — | — | — | — | — | — | — | — |
-| U-Net++ (R34)    | — | — | — | — | — | — | — | — |
-| SegFormer-B2     | — | — | — | — | — | — | — | — |
-| SAM-Geo (zero-shot) | — | — | — | — | — | — | — | — |
-
-### Visual comparison
-
-> **[TODO]** 4–6 figures will be placed here (`docs/figures/*.png`), each showing
-> `input | ground truth | prediction` side-by-side.
-
-### Error analysis
-
-> **[TODO]** 3–5 recurring failure patterns with a visual example each. Candidates:
-> narrow gaps between buildings, occluded rooftops, dense low-rise clusters,
-> unusual roof materials, image seams.
+Conventions: both-empty tiles count as IoU=1.0 (torchmetrics-compatible).
+Val = 5,184 tiles (36 Kitsap images). Holdout = ~10,368 tiles (72 images).
 
 ---
 
-## 7. How to run
+## 7. Main Results (D3)
 
-### Windows
+### Validation (Kitsap, out-of-sample, 5,184 tiles)
 
-```powershell
-.\run.ps1 setup
-.\run.ps1 train-dry                      # end-to-end sanity check
-.\run.ps1 train --config configs/unet.yaml
-.\run.ps1 eval --checkpoint checkpoints/unet/best.pt --split val
-.\run.ps1 viz --checkpoint checkpoints/unet/best.pt --split val
-.\run.ps1 test
-Linux / macOS
-./run.sh setup
-./run.sh train-dry
-./run.sh train --config configs/unet.yaml
-./run.sh eval --checkpoint checkpoints/unet/best.pt --split val
-./run.sh viz --checkpoint checkpoints/unet/best.pt --split val
-./run.sh test
+| Model | IoU | Dice | Boundary IoU | Precision | Recall | ms/tile |
+|---|---|---|---|---|---|---|
+| U-Net | 0.6043 | 0.6947 | 0.4011 | 0.8297 | 0.6823 | 37.85 |
+| U-Net++ | 0.6191 | 0.7108 | 0.4036 | 0.8522 | 0.6878 | 38.81 |
+| **SegFormer-B2** | **0.6878** | **0.7774** | **0.4208** | 0.8515 | **0.7713** | 38.70 |
 
-Direct Python (no wrapper)
+### Cross-city Holdout (Vienna + Tyrol-W, ~10,368 tiles)
 
+| Model | IoU | Dice | Boundary IoU | Precision | Recall |
+|---|---|---|---|---|---|
+| U-Net | 0.6218 | 0.7135 | 0.3375 | 0.8031 | 0.7431 |
+| U-Net++ | 0.6138 | 0.7085 | 0.3431 | 0.8369 | 0.7058 |
+| **SegFormer-B2** | **0.7186** | **0.8044** | **0.3753** | **0.8407** | **0.8295** |
 
-python -m src.train --config configs/unet.yaml --epochs 50
-python -m src.evaluate --checkpoint checkpoints/unet/best.pt --split test
-python -m src.visualize --checkpoint checkpoints/unet/best.pt --split val --n-samples 6
+### Statistical significance (bootstrap, 1000 resamples, alpha=0.05)
 
----
+| Comparison | Delta IoU | 95% CI | Significant? |
+|---|---|---|---|
+| SegFormer - U-Net | **+0.082** | [+0.034, +0.130] | **Yes** |
+| SegFormer - U-Net++ | **+0.070** | [+0.022, +0.114] | **Yes** |
 
-## 8. Deliverables (D1–D7)
-IDDeliverableStatus
-D1Repo with standard structure (src/, configs/, tests/, README.md, requirements.txt)✅
-D2Train 3 models + evaluate SAM-Geo; results in results/⏳ pending real data
-D3Comparison table in README (all metrics + time + size)⏳ dependent on D2
-D44–6 visual figures in README⏳ dependent on D2
-D5English README (this file)✅ (skeleton; will fill after D2)
-D6Error analysis (≥3 error types with visual examples)⏳ dependent on D2
-D7Reproducibility: run.ps1 / run.sh / requirements.txt✅
+Both CIs exclude zero: SegFormer's advantage is statistically significant.
 
 ---
 
-## 9. Repository structure
+## 8. Extended Findings (R1-R7)
 
-building-segmentation-benchmark/
-├── README.md                  # this file
-├── LICENSE                    # MIT
-├── requirements.txt           # pinned versions
-├── run.ps1 / run.sh           # entry points (Windows / Unix)
-├── IDEAS.md                   # out-of-scope backlog
-├── .env.example               # env template (personal paths go to .env)
-├── configs/                   # one YAML per model
-│   ├── unet.yaml
-│   ├── unetpp.yaml
-│   ├── segformer.yaml
-│   └── samgeo.yaml
-├── src/
-│   ├── config.py              # YAML + .env loader
-│   ├── data.py                # dataset, tiling, dataloader
-│   ├── models.py              # model factory
-│   ├── losses.py              # BCE+Dice
-│   ├── metrics.py             # IoU / Dice / BoundaryIoU / P / R
-│   ├── train.py               # training loop
-│   ├── evaluate.py            # checkpoint evaluation
-│   └── visualize.py           # comparison + overlay figures
-├── tests/                     # pytest suite
-├── data/                      # (gitignored) raw + processed datasets
-├── checkpoints/               # (gitignored) model weights
-├── logs/                      # (gitignored) training logs / metrics CSVs
-└── results/                   # (partially tracked) metrics + figures
+### 8.1 Generalization gap (R1)
+
+| Model | In-sample (Austin+Chicago) | Out-of-sample (Kitsap) | Gap |
+|---|---|---|---|
+| U-Net | 0.724 | 0.604 | **+0.120** |
+| U-Net++ | 0.688 | 0.619 | +0.069 |
+| SegFormer | 0.753 | 0.688 | **+0.066** |
+
+U-Net overfits training cities most (2x SegFormer's gap). SegFormer generalizes
+best. The holdout set being *easier* than Kitsap suggests Kitsap is a
+particularly hard domain — a known hazard of single-split validation.
+
+![Per-city IoU](docs/figures/r1_per_city.png)
+
+### 8.2 Threshold sensitivity (R2)
+
+Best threshold falls in **0.30-0.35**, but gain over 0.50 is tiny (<0.006 IoU).
+We keep 0.50 for all comparisons.
+
+| Model | Best thr | IoU@best | IoU@0.50 | Delta |
+|---|---|---|---|---|
+| U-Net | 0.30 | 0.5245 | 0.5203 | +0.0042 |
+| U-Net++ | 0.30 | 0.5497 | 0.5443 | +0.0054 |
+| SegFormer | 0.35 | 0.5952 | 0.5925 | +0.0027 |
+
+(Absolute numbers differ from section 7 because R2 uses global pixel-level IoU,
+not per-tile mean. Difference is stable across models.)
+
+![Threshold sweep](docs/figures/r2_threshold_sweep.png)
+
+### 8.3 Size-stratified IoU (R7) — most nuanced finding
+
+| Model | Small (<500px2) | Medium (500-5000) | Large (>5000) |
+|---|---|---|---|
+| U-Net | **0.248** | 0.496 | 0.654 |
+| U-Net++ | 0.189 | 0.517 | **0.697** |
+| SegFormer | 0.223 | **0.596** | 0.655 |
+
+- No model is good on small buildings (<0.25).
+- SegFormer's advantage comes almost entirely from medium-size (+10 pts over U-Net).
+- On large buildings, **U-Net++ beats SegFormer** (0.697 vs 0.655).
+
+![Size-stratified IoU](docs/figures/r7_size_stratified.png)
+
+### 8.4 Ensemble (R5) — negative result
+
+| Model | IoU | Precision | Recall |
+|---|---|---|---|
+| SegFormer (alone) | **0.6878** | 0.8515 | 0.7713 |
+| Uniform ensemble (3) | 0.5936 | 0.8327 | 0.6719 |
+
+Uniform ensembling drops IoU by 13.7%. When one model dominates, its confident
+predictions are diluted by weaker CNNs at the decision boundary. Weighted
+ensembling might help but is out of scope.
+
+### 8.5 Test-time augmentation (R4) — negative result
+
+| Mode | IoU | Dice |
+|---|---|---|
+| Identity | **0.6878** | 0.7774 |
+| 3-way flip TTA | 0.6295 | 0.7662 |
+
+-5.8% IoU. Flip augmentation during training already makes the model
+approximately flip-invariant; TTA only adds boundary noise.
 
 ---
-## 10. Limitations
 
-Hardware: this benchmark was run on a single 6 GB laptop GPU. SegFormer-B2
-uses a smaller batch size (grad_accum_steps = 2) to fit.
+## 9. Visual Comparison (D4)
 
-Dataset: Inria only (primary). WHU is optional and may not be included
-depending on time.
+Three held-out cross-city examples (Vienna, Tyrol-W). Generated by
+`python -m src.make_figures`.
 
-Boundary IoU: implemented via max/avg-pool morphological operations
-(torchmetrics-compatible convention; both-empty → 1.0).
+**Example 1 — Vienna:**
+![Vienna 1](docs/figures/comparison_holdout_01.png)
 
-SAM-Geo: evaluated zero-shot only. Fine-tuning is explicitly out of scope
-(see IDEAS.md).
+**Example 2 — Tyrol-W:**
+![Tyrol-W 2](docs/figures/comparison_holdout_02.png)
+
+**Example 3 — Vienna:**
+![Vienna 3](docs/figures/comparison_holdout_03.png)
+
+---
+
+## 10. Error Analysis (D6)
+
+Three recurring failure modes across all three models:
+
+### 10.1 False positive on bright non-building surfaces
+Large, flat, light-colored surfaces (airport tarmac, light terrain, parking
+lots) are often classified as buildings. The segmentation head uses brightness
+and rectangularity as low-level features, and these surfaces look similar to
+rooftops under certain sun angles.
+
+### 10.2 False positive on small vehicles
+Cars and trucks on roads are sometimes classified as small buildings. SegFormer
+is slightly more conservative, but the failure persists across all models —
+consistent with section 8.3 (all models collapse on objects <500 px2).
+
+### 10.3 False negative on adjacent buildings
+When two buildings are adjacent (rowhouses, shared walls), the model detects
+one and misses the other. Classic limitation of per-pixel segmentation: no
+explicit instance separation.
+
+### 10.4 Failures are catastrophic, not partial
+Sorting 5,184 val tiles by IoU gives a **bimodal** distribution: the worst 5
+tiles per model all fall in IoU range [0.02, 0.03]; the next bucket jumps
+straight to near-perfect. Very few "half-right" cases. **When the model misses
+a building, it misses the entire building.**
+
+SegFormer's worst-5 tiles:
+![SegFormer failures](docs/figures/r6_failures_segformer.png)
 
 ---
 
-## 11. Citation
+## 11. Reproducibility (D7)
 
-If you use this benchmark, please cite the datasets and model libraries used:
+### Setup
 
-@misc{inria_aerial,
-  title  = {Inria Aerial Image Labeling Dataset},
-  author = {Maggiori, Emmanuel and others},
-  year   = {2017},
-  url    = {https://project.inria.fr/aerialimagelabeling/}
-}
+    # Windows
+    .\run.ps1 setup
+    # Linux / macOS
+    ./run.sh setup
+
+### Dry-run (no dataset needed)
+
+    .\run.ps1 train-dry
+    .\run.ps1 eval-dry
+    .\run.ps1 viz-dry
+
+### Full pipeline
+
+    .\run.ps1 train --config configs/unet.yaml
+    .\run.ps1 train --config configs/unetpp.yaml
+    .\run.ps1 train --config configs/segformer.yaml
+
+    .\run.ps1 eval --checkpoint checkpoints/unet/best.pt --split val
+    .\run.ps1 eval --checkpoint checkpoints/unetpp/best.pt --split val
+    .\run.ps1 eval --checkpoint checkpoints/segformer/best.pt --split val
+
+    python -m src.extended_eval --only r1,r2,r3,r7
+    python -m src.make_figures
+
+### Tests
+
+    .\run.ps1 test      # 63 tests, <15 s
+
+### Hardware
+
+All results on a single NVIDIA RTX 3060 Laptop (6 GB VRAM).
+
+| Model | Training time |
+|---|---|
+| U-Net | ~1.5 h |
+| U-Net++ | ~2 h |
+| SegFormer-B2 | ~3.5 h |
+| Extended eval (R1-R7) | ~1 h |
 
 ---
-## 12. License
 
-MIT — see LICENSE.
+## 12. Repository Structure
+
+    building-segmentation-benchmark/
+    |-- README.md
+    |-- LICENSE
+    |-- requirements.txt
+    |-- run.ps1 / run.sh
+    |-- IDEAS.md
+    |-- docs/figures/          # README figures
+    |-- configs/               # YAML per model
+    |-- src/
+    |   |-- config.py          # YAML + .env loader
+    |   |-- data.py            # dataset, tiling, dataloader
+    |   |-- prepare_tiles.py   # pre-tile raw .tif -> 512 PNG
+    |   |-- models.py          # model factory
+    |   |-- losses.py          # BCE + Dice
+    |   |-- metrics.py         # IoU / Dice / BoundaryIoU / P / R
+    |   |-- train.py           # training loop (resume-safe)
+    |   |-- evaluate.py        # checkpoint evaluation
+    |   |-- visualize.py       # comparison + overlay figures
+    |   |-- extended_eval.py   # R1-R7
+    |   `-- make_figures.py    # README figure generation
+    |-- tests/                 # 63 pytest tests
+    |-- results/               # tracked: metrics.csv, metrics.json, extended/
+    |-- data/                  # gitignored
+    |-- checkpoints/           # gitignored
+    `-- logs/                  # gitignored
+
+---
+
+## 13. Limitations
+
+- **SAM-Geo is not included** — `segment-geospatial` could not be installed on
+  Windows (GDAL/rasterio conflicts). Documented here and in `IDEAS.md`.
+- **Single-GPU, single-seed** — all results from one RTX 3060, seed=42.
+  Bootstrap CIs quantify sampling noise; multi-seed runs are future work.
+- **Small in-sample test (R1)** — 5 images per city (Austin, Chicago).
+  Indicative, not definitive.
+- **No multi-dataset comparison** — WHU Building (in `IDEAS.md`) not evaluated.
+- **No hyperparameter search** — same hyperparameters across models, intentional
+  (protocol-controlled comparison).
+- **Boundary IoU** — max/erosion approximation with 5-pixel kernel
+  (torchmetrics-compatible). Finer metrics (trimap) not implemented.
+
+---
+
+## 14. Citation
+
+    @misc{inria_aerial,
+      title  = {Inria Aerial Image Labeling Dataset},
+      author = {Maggiori, Emmanuel and others},
+      year   = {2017},
+      url    = {https://project.inria.fr/aerialimagelabeling/}
+    }
+
+Please also cite segmentation-models-pytorch, transformers, and timm.
+
+---
+
+## 15. License
+
+MIT — see [LICENSE](LICENSE).

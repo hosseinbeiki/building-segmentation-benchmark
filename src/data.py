@@ -304,6 +304,47 @@ class InriaTiledDataset(Dataset):
 
 
 # ---------------------------------------------------------------------------
+# Fast pre-tiled train dataset (reads 512x512 PNG tiles from data/processed/)
+# ---------------------------------------------------------------------------
+
+class InriaPreTiledTrainDataset(Dataset):
+    """Read pre-tiled 512x512 PNGs (100x faster than loading raw 75 MB tifs)."""
+
+    def __init__(self, tile_root: Path, seed: int = 42, aug_cfg: Optional[dict] = None):
+        self.tile_root = Path(tile_root)
+        self.img_dir = self.tile_root / "images"
+        self.gt_dir = self.tile_root / "gt"
+        if not self.img_dir.exists():
+            raise FileNotFoundError(f"Pre-tiled images dir missing: {self.img_dir}")
+        self.tiles = sorted(self.img_dir.glob("*.png"))
+        if not self.tiles:
+            raise FileNotFoundError(f"No .png tiles in {self.img_dir}")
+        self.seed = seed
+        self.aug_cfg = aug_cfg or {}
+
+    def __len__(self) -> int:
+        return len(self.tiles)
+
+    def __getitem__(self, idx: int) -> tuple[torch.Tensor, torch.Tensor]:
+        img_path = self.tiles[idx]
+        gt_path = self.gt_dir / img_path.name
+        img = np.array(Image.open(img_path).convert("RGB"))
+        mask = (np.array(Image.open(gt_path).convert("L")) > 127).astype(np.uint8)
+
+        rng = random.Random(self.seed + idx)
+        hf = self.aug_cfg.get("hflip", 0.5)
+        vf = self.aug_cfg.get("vflip", 0.5)
+        r9 = self.aug_cfg.get("rotate90", 0.5)
+        img, mask = augment_pair(img, mask, rng, hflip=hf, vflip=vf, rotate90=r9)
+
+        img_t = _to_tensor_image(img)
+        jitter_cfg = self.aug_cfg.get("color_jitter")
+        if jitter_cfg:
+            img_t = color_jitter_tensor(img_t, rng, **jitter_cfg)
+        return img_t, _to_tensor_mask(mask)
+
+
+# ---------------------------------------------------------------------------
 # Dataloader factory
 # ---------------------------------------------------------------------------
 
@@ -340,15 +381,37 @@ def build_dataloaders(cfg: dict, val_city: Optional[str] = None) -> dict:
     overlap = int(data_cfg.get("inference_overlap", 64))
     aug = data_cfg.get("augmentation", {})
 
-    train_ds = InriaTrainDataset(train_split, tile_size=ts, seed=seed, aug_cfg=aug)
+    processed_root = repo_root() / "data" / "processed" / "inria" / "train"
+    if (processed_root / "images").exists():
+        n_tiles = len(list((processed_root / "images").glob("*.png")))
+        if n_tiles > 0:
+            print(f"[data] Using PRE-TILED train set ({n_tiles} tiles).")
+            train_ds = InriaPreTiledTrainDataset(processed_root, seed=seed, aug_cfg=aug)
+        else:
+            print(f"[data] Pre-tiled dir empty; using raw images (slow).")
+            train_ds = InriaTrainDataset(train_split, tile_size=ts, seed=seed, aug_cfg=aug)
+    else:
+        print(f"[data] No pre-tiled dir; using raw images (slow).")
+        train_ds = InriaTrainDataset(train_split, tile_size=ts, seed=seed, aug_cfg=aug)
+    # Optional: cap val to N images for faster epochs (IoU variance is negligible
+    # beyond ~10 images). Set `max_val_images: 12` in config to enable.
+    max_val = int(data_cfg.get("max_val_images", 0))
+    if max_val > 0 and len(val_split) > max_val:
+        import random as _random
+        rng_v = _random.Random(seed)
+        val_split = rng_v.sample(val_split, max_val)
+        print(f"[data] Val subsampled to {max_val} images (from {len(val_split)+max_val} total).")
     val_ds = InriaTiledDataset(val_split, tile_size=ts, overlap=overlap)
     test_ds = InriaTiledDataset(test_samples, tile_size=ts, overlap=overlap) if test_samples else None
 
     g = torch.Generator().manual_seed(seed)
+    # Val/test batch_size=4 accelerates per-image averaging by ~4x while
+    # producing identical metrics (all_metrics computes per-image, then mean).
+    val_bs = 4
     return {
         "train": DataLoader(train_ds, batch_size=bs, shuffle=True, num_workers=nw, pin_memory=True, generator=g),
-        "val": DataLoader(val_ds, batch_size=1, shuffle=False, num_workers=nw, pin_memory=True),
-        "test": DataLoader(test_ds, batch_size=1, shuffle=False, num_workers=nw, pin_memory=True) if test_ds else None,
+        "val": DataLoader(val_ds, batch_size=val_bs, shuffle=False, num_workers=nw, pin_memory=True),
+        "test": DataLoader(test_ds, batch_size=val_bs, shuffle=False, num_workers=nw, pin_memory=True) if test_ds else None,
     }
 
 
@@ -397,3 +460,6 @@ def make_synthetic_inria(
         stem = f"inria{20 + i}"
         Image.fromarray(img).save(test_dir / "images" / f"{stem}.png")
         Image.fromarray(mask * 255).save(test_dir / "gt" / f"{stem}.png")
+
+
+

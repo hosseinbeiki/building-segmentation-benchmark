@@ -52,6 +52,50 @@ def set_seed(seed: int) -> None:
     torch.backends.cudnn.deterministic = True
 
 
+def _try_resume(model: nn.Module, optimizer, scheduler, scaler, ckpt_dir: Path):
+    """Load last.pt if present.
+
+    Returns
+    -------
+    (last_epoch, best_metric, best_epoch)
+        last_epoch  : last completed epoch (0 if no checkpoint)
+        best_metric : best metric value seen so far (-inf if unknown)
+        best_epoch  : epoch at which that value was achieved (-1 if unknown)
+    """
+    last = Path(ckpt_dir) / "last.pt"
+    if not last.exists():
+        return 0, -float("inf"), -1
+    try:
+        ckpt = torch.load(last, map_location="cpu", weights_only=False)
+    except Exception as e:
+        print(f"[resume] Cannot load {last}: {e}. Starting fresh.")
+        return 0, -float("inf"), -1
+
+    model.load_state_dict(ckpt["model"])
+    if "optimizer" in ckpt and ckpt["optimizer"] is not None:
+        try:
+            optimizer.load_state_dict(ckpt["optimizer"])
+        except Exception as e:
+            print(f"[resume] optimizer state mismatch: {e}")
+    if "scheduler" in ckpt and ckpt["scheduler"] is not None:
+        try:
+            scheduler.load_state_dict(ckpt["scheduler"])
+        except Exception as e:
+            print(f"[resume] scheduler state mismatch: {e}")
+    if "scaler" in ckpt and ckpt["scaler"] is not None:
+        try:
+            scaler.load_state_dict(ckpt["scaler"])
+        except Exception as e:
+            print(f"[resume] scaler state mismatch: {e}")
+
+    epoch = int(ckpt.get("epoch", 0))
+    best_metric = float(ckpt.get("best_metric", -float("inf")))
+    best_epoch = int(ckpt.get("best_epoch", -1))
+    print(f"[resume] Resumed from {last} at epoch {epoch} "
+          f"(best_metric={best_metric:.4f} at epoch {best_epoch}).")
+    return epoch, best_metric, best_epoch
+
+
 # ---------------------------------------------------------------------------
 # LR schedule: linear warmup + cosine decay, per optimizer step
 # ---------------------------------------------------------------------------
@@ -169,6 +213,18 @@ def fit(cfg: dict, device: torch.device, max_epochs: int | None = None) -> dict:
 
     scaler = GradScaler("cuda", enabled=amp)
 
+    # Resume from last.pt if present
+    resume_epoch = 0
+    best_metric_from_ckpt = -float("inf")
+    best_epoch_from_ckpt = -1
+    if train_cfg.get("resume", True):
+        ckpt_dir_early = Path(cfg.get("output", {}).get("checkpoints_dir", "checkpoints"))
+        if not ckpt_dir_early.is_absolute():
+            ckpt_dir_early = repo_root() / ckpt_dir_early
+        resume_epoch, best_metric_from_ckpt, best_epoch_from_ckpt = _try_resume(
+            model, optimizer, scheduler, scaler, ckpt_dir_early
+        )
+
     # --- Output paths ---
     out_cfg = cfg.get("output", {})
     ckpt_dir = Path(out_cfg.get("checkpoints_dir", "checkpoints"))
@@ -201,10 +257,18 @@ def fit(cfg: dict, device: torch.device, max_epochs: int | None = None) -> dict:
     epochs_no_improve = 0
     epochs_run = 0
 
+    # If resumed from a checkpoint, restore the historical best metric
+    if best_epoch_from_ckpt >= 0:
+        best_metric = best_metric_from_ckpt
+        best_epoch = best_epoch_from_ckpt
+        print(f"[resume] Restoring best_metric={best_metric:.4f} (epoch {best_epoch}).")
+
     print(f"[init] model={cfg['model']['name']}  params={n_params:,}  size={size_mb:.2f} MB  device={device}")
     print(f"[init] train_batches/epoch={len(train_loader)}  val_batches={len(val_loader)}  epochs={epochs}  amp={amp}")
 
     for epoch in range(1, epochs + 1):
+        if epoch <= resume_epoch:
+            continue
         epochs_run = epoch
         t0 = time.time()
         train_loss = train_one_epoch(
@@ -225,8 +289,16 @@ def fit(cfg: dict, device: torch.device, max_epochs: int | None = None) -> dict:
                 best_epoch = epoch
                 epochs_no_improve = 0
                 improved = True
-                torch.save({"epoch": epoch, "model": model.state_dict(), "cfg": cfg},
-                           ckpt_dir / "best.pt")
+                torch.save({
+                    "epoch": epoch,
+                    "model": model.state_dict(),
+                    "cfg": cfg,
+                    "optimizer": optimizer.state_dict(),
+                    "scheduler": scheduler.state_dict(),
+                    "scaler": scaler.state_dict(),
+                    "best_metric": best_metric,
+                    "best_epoch": best_epoch,
+                }, ckpt_dir / "best.pt")
             else:
                 epochs_no_improve += 1
 
@@ -253,12 +325,30 @@ def fit(cfg: dict, device: torch.device, max_epochs: int | None = None) -> dict:
             + ("  *best*" if improved else "")
         )
 
+        # Crash-safe checkpoint after every epoch
+        torch.save({
+            "epoch": epoch,
+            "model": model.state_dict(),
+            "cfg": cfg,
+            "optimizer": optimizer.state_dict(),
+            "scheduler": scheduler.state_dict(),
+            "scaler": scaler.state_dict(),
+            "best_metric": best_metric,
+            "best_epoch": best_epoch,
+        }, ckpt_dir / "last.pt")
+
         if epochs_no_improve >= patience:
             print(f"[early-stop] no improvement for {patience} epochs. Stopping at epoch {epoch}.")
             break
 
-    torch.save({"epoch": epochs_run, "model": model.state_dict(), "cfg": cfg},
-               ckpt_dir / "last.pt")
+    torch.save({
+        "epoch": epochs_run,
+        "model": model.state_dict(),
+        "cfg": cfg,
+        "optimizer": optimizer.state_dict(),
+        "scheduler": scheduler.state_dict(),
+        "scaler": scaler.state_dict(),
+    }, ckpt_dir / "last.pt")
 
     summary = {
         "model": cfg["model"]["name"],
@@ -358,3 +448,5 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+

@@ -1,4 +1,6 @@
 ﻿# SegFormer-B2 (MiT-B2 encoder, ImageNet pretrained).
+# Tuned for 6 GB VRAM + Windows (num_workers=2).
+
 model:
   name: segformer
   arch: Segformer
@@ -9,17 +11,17 @@ model:
   activation: null
 
 training:
-  epochs: 50
-  batch_size: 4          # smaller batch: transformer + 512x512 + 6GB VRAM
-  num_workers: 4
-  lr: 1.0e-4
+  epochs: 30
+  batch_size: 2            # smaller: transformer + 512x512 + 6 GB VRAM
+  num_workers: 2
+  lr: 5.0e-5               # half of CNN lr; transformers need gentler lr
   weight_decay: 1.0e-4
   scheduler: cosine
-  warmup_epochs: 3       # slightly longer warmup for transformer stability
+  warmup_epochs: 3         # longer warmup for transformer stability
   amp: true
-  grad_accum_steps: 2
+  grad_accum_steps: 4      # effective batch = 8
   early_stopping:
-    patience: 10
+    patience: 12
     monitor: val_iou
     mode: max
   seed: 42
@@ -32,6 +34,8 @@ data:
   tile_size: 512
   inference_overlap: 64
   val_fraction: 0.20
+  val_city: kitsap
+  max_val_images: 12
   augmentation:
     hflip: 0.5
     vflip: 0.5

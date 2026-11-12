@@ -64,3 +64,10 @@ _cache/
 # ---------- Offline wheels (large - not tracked) ----------
 wheels/
 *.whl
+
+# ---------- Extended-eval PNGs (only docs/figures copies are tracked) ----------
+results/extended/**/*.png
+!results/extended/.gitkeep
+
+# ---------- pytest cache ----------
+.pytest_cache/
