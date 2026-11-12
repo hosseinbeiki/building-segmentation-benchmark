@@ -398,7 +398,7 @@ def build_dataloaders(cfg: dict, val_city: Optional[str] = None) -> dict:
     max_val = int(data_cfg.get("max_val_images", 0))
     if max_val > 0 and len(val_split) > max_val:
         import random as _random
-        rng_v = _random.Random(seed)
+        rng_v = _random.Random(42)  # fixed for multi-seed fairness
         val_split = rng_v.sample(val_split, max_val)
         print(f"[data] Val subsampled to {max_val} images (from {len(val_split)+max_val} total).")
     val_ds = InriaTiledDataset(val_split, tile_size=ts, overlap=overlap)
@@ -460,6 +460,7 @@ def make_synthetic_inria(
         stem = f"inria{20 + i}"
         Image.fromarray(img).save(test_dir / "images" / f"{stem}.png")
         Image.fromarray(mask * 255).save(test_dir / "gt" / f"{stem}.png")
+
 
 
 
