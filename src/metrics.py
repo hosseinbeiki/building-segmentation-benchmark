@@ -114,6 +114,58 @@ def boundary_iou_score(
 
 
 @torch.no_grad()
+def hd95_per_image(
+    logits: torch.Tensor,
+    target: torch.Tensor,
+    threshold: float = 0.5,
+    kernel_size: int = 5,
+) -> torch.Tensor:
+    """Per-image HD95: 95th percentile of bidirectional boundary distances.
+
+    Conventions:
+    - Both empty: 0.0 (perfect match)
+    - One empty, other non-empty: image diagonal length (worst case)
+    - Otherwise: 95th percentile of combined surface distances
+    """
+    import numpy as np
+    from scipy import ndimage as ndi
+
+    pred = (torch.sigmoid(logits) > threshold).float()
+    target = (target > 0.5).float()
+    pb = _boundary(pred, kernel_size)
+    tb = _boundary(target, kernel_size)
+
+    B = pred.size(0)
+    H, W = pred.shape[-2], pred.shape[-1]
+    diag = float((H * H + W * W) ** 0.5)
+    out = torch.zeros(B, dtype=torch.float32)
+
+    for b in range(B):
+        pb_np = pb[b, 0].cpu().numpy().astype(bool)
+        tb_np = tb[b, 0].cpu().numpy().astype(bool)
+        if not pb_np.any() and not tb_np.any():
+            out[b] = 0.0
+        elif not pb_np.any() or not tb_np.any():
+            out[b] = diag
+        else:
+            d_p2g = ndi.distance_transform_edt(~tb_np)[pb_np]
+            d_g2p = ndi.distance_transform_edt(~pb_np)[tb_np]
+            all_d = np.concatenate([d_p2g, d_g2p])
+            out[b] = float(np.percentile(all_d, 95))
+    return out
+
+
+@torch.no_grad()
+def hd95_score(
+    logits: torch.Tensor,
+    target: torch.Tensor,
+    threshold: float = 0.5,
+    kernel_size: int = 5,
+) -> float:
+    return hd95_per_image(logits, target, threshold, kernel_size).mean().item()
+
+
+@torch.no_grad()
 def all_metrics(logits: torch.Tensor, target: torch.Tensor, threshold: float = 0.5) -> dict[str, float]:
     """Return a dict of all scalar metrics for one batch."""
     return {
@@ -122,4 +174,6 @@ def all_metrics(logits: torch.Tensor, target: torch.Tensor, threshold: float = 0
         "precision": precision_score(logits, target, threshold),
         "recall": recall_score(logits, target, threshold),
         "boundary_iou": boundary_iou_score(logits, target, threshold),
+        "hd95": hd95_score(logits, target, threshold),
     }
+

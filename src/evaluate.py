@@ -35,10 +35,10 @@ from .metrics import all_metrics
 from .models import build_model, count_params, model_size_mb
 
 
-_METRIC_KEYS = ("iou", "dice", "precision", "recall", "boundary_iou")
+_METRIC_KEYS = ("iou", "dice", "precision", "recall", "boundary_iou", "hd95")
 _CSV_FIELDS = (
     "model", "split", "n_tiles",
-    "iou", "dice", "precision", "recall", "boundary_iou",
+    "iou", "dice", "precision", "recall", "boundary_iou", "hd95",
     "inference_ms_per_tile", "total_time_s",
     "params", "size_mb", "checkpoint",
 )
@@ -158,6 +158,7 @@ def persist(metrics: dict, model: torch.nn.Module, checkpoint_path: Path,
         "precision": round(metrics["precision"], 6),
         "recall": round(metrics["recall"], 6),
         "boundary_iou": round(metrics["boundary_iou"], 6),
+        "hd95": round(metrics.get("hd95", float("nan")), 4),
         "inference_ms_per_tile": metrics["inference_ms_per_tile"],
         "total_time_s": metrics["total_time_s"],
         "params": int(count_params(model)),
@@ -263,4 +264,5 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
 

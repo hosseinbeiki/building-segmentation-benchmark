@@ -36,7 +36,9 @@ of negative results.
    flip-invariant; TTA only adds boundary noise.
 
 6. **Failures are catastrophic, not partial.** Worst-case tiles typically have
-   IoU around 0.02 (all-or-nothing misses), not 0.3-0.5.
+   IoU around 0.02 (all-or-nothing misses), not 0.3-0.5. HD95 reflects this:
+   SegFormer's HD95 (72.8 px) is **41% lower** than U-Net's (122.7 px), a larger
+   gap than the 14% IoU gap. HD95 amplifies tail-risk differences between models.
 
 7. **Cross-city holdout (Vienna + Tyrol-W) is *easier* than Kitsap val.**
    Counter-intuitive but reproducible; Kitsap happens to be a harder domain.
@@ -121,8 +123,10 @@ Hardware: single RTX 3060 Laptop (6 GB).
 - **IoU** — primary (per-tile mean)
 - **Dice / F1** — harmonic mean
 - **Boundary IoU** — IoU within 5-pixel band around boundaries
+- **HD95** — 95th percentile of bidirectional boundary distances (px).
+  Convention: both empty = 0; one empty = tile diagonal (724 px).
 - **Precision / Recall**
-- **Inference latency** — ms per 512x512 tile, batch 1
+- **Inference latency** — ms per 512x512 tile, batch 1 (forward-only)
 - **Model size** — MB of FP32 weights
 
 Conventions: both-empty tiles count as IoU=1.0 (torchmetrics-compatible).
@@ -134,19 +138,19 @@ Val = 5,184 tiles (36 Kitsap images). Holdout = ~10,368 tiles (72 images).
 
 ### Validation (Kitsap, out-of-sample, 5,184 tiles)
 
-| Model | IoU | Dice | Boundary IoU | Precision | Recall | ms/tile |
-|---|---|---|---|---|---|---|
-| U-Net | 0.6043 | 0.6947 | 0.4011 | 0.8297 | 0.6823 | 37.85 |
-| U-Net++ | 0.6191 | 0.7108 | 0.4036 | 0.8522 | 0.6878 | 38.81 |
-| **SegFormer-B2** | **0.6878** | **0.7774** | **0.4208** | 0.8515 | **0.7713** | 38.70 |
+| Model | IoU | Dice | Boundary IoU | HD95 (px) | Precision | Recall | ms/tile |
+|---|---|---|---|---|---|---|---|
+| U-Net | 0.6043 | 0.6947 | 0.4011 | 122.66 | 0.8297 | 0.6823 | 37.85 |
+| U-Net++ | 0.6191 | 0.7108 | 0.4036 | 114.70 | 0.8522 | 0.6878 | 38.81 |
+| **SegFormer-B2** | **0.6878** | **0.7774** | **0.4208** | **72.81** | 0.8515 | **0.7713** | 38.70 |
 
 ### Cross-city Holdout (Vienna + Tyrol-W, ~10,368 tiles)
 
-| Model | IoU | Dice | Boundary IoU | Precision | Recall |
-|---|---|---|---|---|---|
-| U-Net | 0.6218 | 0.7135 | 0.3375 | 0.8031 | 0.7431 |
-| U-Net++ | 0.6138 | 0.7085 | 0.3431 | 0.8369 | 0.7058 |
-| **SegFormer-B2** | **0.7186** | **0.8044** | **0.3753** | **0.8407** | **0.8295** |
+| Model | IoU | Dice | Boundary IoU | HD95 (px) | Precision | Recall |
+|---|---|---|---|---|---|---|
+| U-Net | 0.6218 | 0.7135 | 0.3375 | 118.79 | 0.8031 | 0.7431 |
+| U-Net++ | 0.6138 | 0.7085 | 0.3431 | 116.44 | 0.8369 | 0.7058 |
+| **SegFormer-B2** | **0.7186** | **0.8044** | **0.3753** | **71.22** | **0.8407** | **0.8295** |
 
 ### Statistical significance (bootstrap, 1000 resamples, alpha=0.05)
 
@@ -156,6 +160,11 @@ Val = 5,184 tiles (36 Kitsap images). Holdout = ~10,368 tiles (72 images).
 | SegFormer - U-Net++ | **+0.070** | [+0.022, +0.114] | **Yes** |
 
 Both CIs exclude zero: SegFormer's advantage is statistically significant.
+
+> **Note on latency.** The ms/tile column reports pure forward-pass time
+> (batch=1, GPU). The 
+esults/metrics.csv values are end-to-end and include
+> HD95 computation overhead (~10-15 ms/tile), so they are higher there.
 
 ---
 
@@ -382,4 +391,6 @@ Please also cite segmentation-models-pytorch, transformers, and timm.
 ## 15. License
 
 MIT — see [LICENSE](LICENSE).
+
+
 

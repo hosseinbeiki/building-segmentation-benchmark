@@ -1,7 +1,7 @@
-model,split,n_tiles,iou,dice,precision,recall,boundary_iou,inference_ms_per_tile,total_time_s,params,size_mb,checkpoint
-unet,val,5184,0.604303,0.694713,0.829668,0.682318,0.401073,37.848,196.205,24436369,93.22,checkpoints/unet/best.pt
-unetpp,val,5184,0.619076,0.710808,0.852166,0.687801,0.403599,38.81,201.192,26078609,99.48,checkpoints/unetpp/best.pt
-segformer,val,5184,0.687812,0.777413,0.851502,0.77131,0.420798,38.696,200.601,24722369,94.31,checkpoints/segformer/best.pt
-unet,test_holdout,10368,0.621834,0.713503,0.803116,0.74305,0.337497,41.143,426.568,,,
-unetpp,test_holdout,10368,0.613751,0.708525,0.836946,0.705826,0.343069,42.484,440.469,,,
-segformer,test_holdout,10368,0.718566,0.804411,0.84065,0.82948,0.375329,42.09,436.385,,,
+model,split,n_tiles,iou,dice,precision,recall,boundary_iou,hd95,inference_ms_per_tile,total_time_s,params,size_mb,checkpoint
+unet,val,5184,0.604303,0.694713,0.829668,0.682318,0.401073,122.6602,41.605,215.682,24436369,93.22,checkpoints/unet/best.pt
+unetpp,val,5184,0.619076,0.710808,0.852166,0.687801,0.403599,114.6983,54.275,281.36,26078609,99.48,checkpoints/unetpp/best.pt
+segformer,val,5184,0.687812,0.777413,0.851502,0.77131,0.420798,72.8135,45.267,234.666,24722369,94.31,checkpoints/segformer/best.pt
+unet,test_holdout,10368,0.621834,0.713503,0.803116,0.74305,0.337497,118.7894,47.752,495.092,24436369,93.22,checkpoints/unet/best.pt
+unetpp,test_holdout,10368,0.613751,0.708525,0.836946,0.705826,0.343069,116.4374,60.504,627.308,26078609,99.48,checkpoints/unetpp/best.pt
+segformer,test_holdout,10368,0.718566,0.804411,0.84065,0.82948,0.375329,71.2163,50.816,526.86,24722369,94.31,checkpoints/segformer/best.pt
