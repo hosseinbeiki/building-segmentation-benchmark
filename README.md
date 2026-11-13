@@ -10,6 +10,10 @@ of negative results.
 > ensembling and test-time augmentation **hurt** performance — an honest
 > negative result in a field dominated by "X beats Y" claims.
 
+> **First time here?** See [`docs/TECHNICAL_SUMMARY.md`](docs/TECHNICAL_SUMMARY.md)
+> for a one-page overview; it highlights the headline numbers, the negative
+> results, and five open questions for reviewers.
+
 ---
 
 ## 1. Key Findings
@@ -94,8 +98,14 @@ conclusion; see `docs/split.md` for full rationale.
 | 1 | **U-Net** (ResNet-34) | 24.4 | 93.2 | 31.3 | 193 | segmentation-models-pytorch 0.4.0 |
 | 2 | **U-Net++** (ResNet-34) | 26.1 | 99.5 | 73.7 | 457 | segmentation-models-pytorch 0.4.0 |
 | 3 | **SegFormer-B2** (MiT-B2) | 24.7 | 94.3 | 25.2 | 292 | segmentation-models-pytorch 0.4.0 |
+| 4 | **SAM (ViT-B, zero-shot)** | 91.2 | 364.8 | TBD | TBD | `segment-anything` (planned) |
 
-All use ImageNet-pretrained encoders. FLOPs and peak GPU memory measured at
+Rows 1-3 use ImageNet-pretrained encoders. Row 4 (SAM) is frozen, zero-shot.
+
+> **SAM-Geo (row 4) is pending.** Zero-shot evaluation is the next step.
+> See §13 and `IDEAS.md`. When complete, this row will report IoU/Dice/Boundary/HD95
+> on the same splits, completing the intended 3-way comparison (CNN vs Transformer
+> vs Foundation Model). FLOPs and peak GPU memory measured at
 batch=1, 512x512 input on the same RTX 3060 Laptop used for training.
 
 > **FLOPs caveat.** `fvcore` does not count attention operations (`softmax`,
@@ -241,14 +251,15 @@ particularly hard domain — a known hazard of single-split validation.
 Best threshold falls in **0.30-0.35**, but gain over 0.50 is tiny (<0.006 IoU).
 We keep 0.50 for all comparisons.
 
+> **Note:** Absolute numbers in this subsection differ from §7 because R2 uses
+> global pixel-level IoU, not per-tile mean. The offset is stable across models,
+> so relative comparisons are unaffected.
+
 | Model | Best thr | IoU@best | IoU@0.50 | Delta |
 |---|---|---|---|---|
 | U-Net | 0.30 | 0.5245 | 0.5203 | +0.0042 |
 | U-Net++ | 0.30 | 0.5497 | 0.5443 | +0.0054 |
 | SegFormer | 0.35 | 0.5952 | 0.5925 | +0.0027 |
-
-(Absolute numbers differ from section 7 because R2 uses global pixel-level IoU,
-not per-tile mean. Difference is stable across models.)
 
 ![Threshold sweep](docs/figures/r2_threshold_sweep.png)
 
