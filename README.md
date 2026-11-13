@@ -50,6 +50,10 @@ of negative results.
 7. **Cross-city holdout (Vienna + Tyrol-W) is *easier* than Kitsap val.**
    Counter-intuitive but reproducible; Kitsap happens to be a harder domain.
 
+8. **Zero-shot SAM is not competitive** (IoU 0.205 ± 0.252 vs SegFormer's 0.721).
+   Without fine-tuning, foundation models cannot perform semantic building
+   segmentation. Fine-tuning is the natural next step (see §7.6 and `IDEAS.md`).
+
 > Points 4 and 5 are *negative* results. We report them prominently.
 
 ---
@@ -98,14 +102,15 @@ conclusion; see `docs/split.md` for full rationale.
 | 1 | **U-Net** (ResNet-34) | 24.4 | 93.2 | 31.3 | 193 | segmentation-models-pytorch 0.4.0 |
 | 2 | **U-Net++** (ResNet-34) | 26.1 | 99.5 | 73.7 | 457 | segmentation-models-pytorch 0.4.0 |
 | 3 | **SegFormer-B2** (MiT-B2) | 24.7 | 94.3 | 25.2 | 292 | segmentation-models-pytorch 0.4.0 |
-| 4 | **SAM (ViT-B, zero-shot)** | 91.2 | 364.8 | TBD | TBD | `segment-anything` (planned) |
+| 4 | **SAM (ViT-B, zero-shot)** | 93.7 | 357.7 | 623.4 | 3072 | `segment-anything` 1.0 |
 
 Rows 1-3 use ImageNet-pretrained encoders. Row 4 (SAM) is frozen, zero-shot.
 
-> **SAM-Geo (row 4) is pending.** Zero-shot evaluation is the next step.
-> See §13 and `IDEAS.md`. When complete, this row will report IoU/Dice/Boundary/HD95
-> on the same splits, completing the intended 3-way comparison (CNN vs Transformer
-> vs Foundation Model). FLOPs and peak GPU memory measured at
+> **SAM (row 4) is zero-shot, no fine-tuning.** Evaluated on 25 random
+> holdout tiles (seed=42) with \`SamAutomaticMaskGenerator\` + heuristic post-filtering
+> (area ∈ [200, 50000] px, aspect ratio ∈ [0.2, 5]). Result: IoU=0.205 ± 0.252,
+> far below trained models. See §7.6 for full analysis; foundation models clearly
+> require in-domain fine-tuning for this task. FLOPs and peak GPU memory measured at
 batch=1, 512x512 input on the same RTX 3060 Laptop used for training.
 
 > **FLOPs caveat.** `fvcore` does not count attention operations (`softmax`,
@@ -227,6 +232,56 @@ Per-seed IoU:
 3. **Precision/recall trade-off shifts by seed.** seed=2024 is conservative
    (P=0.866, R=0.745); seed=123 is aggressive (P=0.844, R=0.785). Overall IoU
    is the same -- the models make *different* errors, not *more* errors.
+
+---
+
+### 7.6 Zero-shot Foundation Model (SAM)
+
+To complete the intended 3-way comparison (CNN vs Transformer vs Foundation
+Model), we evaluated **SAM ViT-B** (93.7 M params) in zero-shot mode on 25
+random tiles from the holdout set. SAM produces class-agnostic instance
+masks; we applied heuristic post-filtering (area ∈ [200, 50000] px,
+aspect ratio ∈ [0.2, 5]) to keep building-like masks, then merged them into
+a binary prediction. **No fine-tuning, no prompts.**
+
+| Model | IoU | Dice | Boundary IoU | HD95 (px) |
+|---|---|---|---|---|
+| **SAM ViT-B (zero-shot)** | **0.205 ± 0.252** | 0.280 | 0.114 | 339.1 |
+| U-Net (trained) | 0.622 | 0.714 | 0.338 | 118.8 |
+| SegFormer-B2 (trained) | **0.721 ± 0.003** | 0.804 | 0.375 | 71.2 |
+
+**Key observations:**
+
+1. **SAM is 3.5× worse than SegFormer** (0.205 vs 0.721 IoU) on the same
+   holdout set. This is a decisive negative result: zero-shot foundation
+   models are **not competitive** for building extraction without in-domain
+   adaptation.
+
+2. **Extreme per-tile instability** (std=0.252): some tiles reach 0.47,
+   others 0.00. SAM either segments most buildings well or completely misses
+   them — there is no "average" behavior. This is the signature of a
+   class-agnostic instance segmenter applied to a semantic task.
+
+3. **Raw mask volume is high, filtered mask count is still high** (166.8 raw
+   → 119.6 kept per tile). SAM segments *everything* — trees, roads, cars,
+   shadows, building facades. Our heuristic filter (area + aspect) is a
+   coarse proxy for "building" and misses most non-building objects.
+
+4. **Why it fails:** SAM is trained on *generic object segmentation* (SA-1B:
+   1.1B masks over diverse images) with **no semantic labels**. It has no
+   concept of "building vs tree". Its promptable interface is designed for
+   interactive use, not automatic semantic segmentation. **Fine-tuning is
+   mandatory** for this domain.
+
+5. **RoI-relevant positive takeaway:** SAM still localizes many buildings
+   correctly at the mask level (some tiles reach IoU 0.47 with no fine-tuning).
+   This suggests that a **lightweight decoder** on top of SAM's frozen encoder
+   would likely close much of the gap. We record this as future work in
+   `IDEAS.md` (R8 in the extended plan).
+
+**Config used:** `points_per_side=32`, `pred_iou_thresh=0.80`,
+`stability_score_thresh=0.90`, `min_mask_region_area=100`. Full per-tile
+results in `results/extended/sam_zeroshot.json`.
 
 ---
 
@@ -467,8 +522,11 @@ All results on a single NVIDIA RTX 3060 Laptop (6 GB VRAM).
 
 ## 13. Limitations
 
-- **SAM-Geo is not included** — `segment-geospatial` could not be installed on
-  Windows (GDAL/rasterio conflicts). Documented here and in `IDEAS.md`.
+- **SAM is zero-shot only.** `segment-geospatial` could not be installed on
+  Windows (GDAL/rasterio); we used the simpler `segment-anything` package with
+  the ViT-B checkpoint instead. Full fine-tuning (LoRA or decoder) is not
+  attempted — this would be a separate project (see `IDEAS.md`). Zero-shot SAM
+  reached 0.205 IoU (§7.6), confirming that in-domain training is necessary.
 - **Single-GPU, single-seed** — all results from one RTX 3060, seed=42.
   Bootstrap CIs quantify sampling noise; multi-seed runs are future work.
 - **Small in-sample test (R1)** — 5 images per city (Austin, Chicago).

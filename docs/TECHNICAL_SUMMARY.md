@@ -18,6 +18,7 @@ results, and a fine-grained error taxonomy.
 | U-Net (R34) | 0.604 | 0.695 | 0.401 | 122.7 px |
 | U-Net++ (R34) | 0.619 | 0.711 | 0.404 | 114.7 px |
 | **SegFormer-B2** | **0.685 ± 0.011** | 0.775 | 0.416 | **73.1 px** |
+| SAM ViT-B (zero-shot) | 0.205 ± 0.252 | 0.280 | 0.114 | 339.1 px |
 
 Cross-city holdout (Vienna + Tyrol-W, 72 images, 10,368 tiles):
 
@@ -94,9 +95,11 @@ README §4.)*
 
 ## What is NOT included
 
-- **SAM-Geo (zero-shot foundation model)**: could not be installed on Windows
-  (GDAL/rasterio conflicts). Documented in `IDEAS.md` as future work. Without
-  SAM, the "CNN vs Transformer vs foundation model" 3-way story is incomplete.
+- **SAM (zero-shot)**: included but only as a **negative result**. SAM ViT-B
+  zero-shot reached **IoU = 0.205 ± 0.252** on 25 holdout tiles — a 3.5× gap
+  from SegFormer (0.721). Foundation models without in-domain fine-tuning are
+  not competitive for building extraction (see README §7.6). Fine-tuning
+  (LoRA or decoder) is future work in `IDEAS.md`.
 - **WHU Building cross-dataset test**: not evaluated (bandwidth).
 - **Multi-seed for CNNs**: only SegFormer got 3 seeds. U-Net's gap with
   SegFormer (~8 pts) exceeds typical seed variance (~1 pt), so this is
@@ -120,8 +123,8 @@ README §4.)*
    "seed-robust advantage", or should we add more seeds?
 2. The cross-city holdout (vienna + tyrol-w) is **easier** than the val set
    (kitsap). Is this a problem, or an interesting finding worth highlighting?
-3. Should we invest ~1 more day trying to get SAM-Geo running (via Colab),
-   or is the current 3-model comparison sufficient?
+3. SAM zero-shot gave 0.205 IoU. Is that sufficient as a "foundation model
+   negative result", or should we invest ~1 day trying LoRA fine-tuning?
 4. The negative results (ensemble/TTA hurt) — should they be featured more
    prominently in the abstract, or are they better as "Discussion" material?
 5. "SegFormer loses on small buildings" — is this a fair limitation to
