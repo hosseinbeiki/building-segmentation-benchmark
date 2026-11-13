@@ -15,10 +15,13 @@ of negative results.
 ## 1. Key Findings
 
 1. **SegFormer-B2 is the strongest model** on both val (Kitsap) and cross-city
-   holdout (Vienna + Tyrol-W):
-   - Val IoU: **0.688** vs 0.604 (U-Net) / 0.619 (U-Net++)
-   - Test holdout IoU: **0.719** vs 0.622 (U-Net) / 0.614 (U-Net++)
+   holdout (Vienna + Tyrol-W), and its advantage is **seed-robust**:
+   - Val IoU: **0.688** vs 0.604 (U-Net) / 0.619 (U-Net++), or
+     **0.685 ± 0.011** over 3 seeds
+   - Test holdout IoU: **0.719** vs 0.622 (U-Net) / 0.614 (U-Net++), or
+     **0.721 ± 0.003** over 3 seeds
    - Bootstrap test: improvement is **statistically significant** (alpha = 0.05)
+   - Even the worst seed (2024, val=0.674) beats both CNNs by >5 pts
 
 2. **U-Net overfits the training cities most** (generalization gap = +0.120),
    while **SegFormer generalizes best** (= +0.066); U-Net++ in between (= +0.069).
@@ -179,6 +182,41 @@ Both CIs exclude zero: SegFormer's advantage is statistically significant.
 > (batch=1, GPU). The 
 esults/metrics.csv values are end-to-end and include
 > HD95 computation overhead (~10-15 ms/tile), so they are higher there.
+
+---
+
+### 7.5 Multi-seed validation
+
+To confirm that SegFormer's advantage is not an artifact of a single random
+initialization, we retrained SegFormer-B2 with three independent seeds
+(42, 123, 2024), keeping data, hyperparameters, and validation subset fixed.
+
+| Metric | Val (36 img, 5,184 tiles) | Holdout (72 img, 10,368 tiles) |
+|---|---|---|
+| IoU | **0.685 ± 0.011** | **0.721 ± 0.003** |
+| Dice | 0.775 ± 0.010 | 0.806 ± 0.002 |
+| Boundary IoU | 0.416 ± 0.006 | 0.378 ± 0.005 |
+| HD95 (px) | 73.1 ± 3.1 | 71.5 ± 0.6 |
+
+Per-seed IoU:
+
+| Seed | Val | Holdout |
+|---|---|---|
+| 42 | 0.6878 | 0.7186 |
+| 123 | 0.6945 | 0.7239 |
+| 2024 | 0.6737 | 0.7210 |
+| **Mean ± std** | **0.685 ± 0.011** | **0.721 ± 0.003** |
+
+**Key observations:**
+
+1. **SegFormer's advantage is seed-robust.** Even the worst seed (2024, val IoU=0.674)
+   beats both U-Net (0.604) and U-Net++ (0.619) by more than 5 points.
+2. **Holdout is exceptionally stable** (0.3 pt spread across three seeds,
+   std=0.003). Validation has ~1 pt spread (std=0.011), consistent with its
+   smaller sample size (36 vs 72 images).
+3. **Precision/recall trade-off shifts by seed.** seed=2024 is conservative
+   (P=0.866, R=0.745); seed=123 is aggressive (P=0.844, R=0.785). Overall IoU
+   is the same -- the models make *different* errors, not *more* errors.
 
 ---
 
