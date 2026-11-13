@@ -1,0 +1,57 @@
+﻿# U-Net baseline with ResNet-34 backbone (ImageNet pretrained).
+# Tuned for 6 GB VRAM + Windows (num_workers=2).
+
+model:
+  name: unetpp_seed123
+  arch: UnetPlusPlus
+  encoder: resnet34
+  encoder_weights: imagenet
+  in_channels: 3
+  classes: 1
+  activation: null   # raw logits; sigmoid applied during eval
+
+training:
+  epochs: 50
+  batch_size: 4            # 6 GB VRAM safe @ 512x512
+  num_workers: 2           # Windows-safe
+  lr: 1.0e-4
+  weight_decay: 1.0e-4
+  scheduler: cosine
+  warmup_epochs: 1
+  amp: true
+  grad_accum_steps: 2      # effective batch = 8
+  early_stopping:
+    patience: 10
+    monitor: val_iou
+    mode: max
+  seed: 123
+
+data:
+  dataset: inria
+  root: ${DATA_DIR}/raw/inria
+  processed_dir: ${DATA_DIR}/processed
+  splits_dir: ${DATA_DIR}/splits
+  tile_size: 512
+  inference_overlap: 64
+  val_fraction: 0.20
+  val_city: kitsap
+  max_val_images: 12    # use 12 random kitsap images for faster val
+  augmentation:
+    hflip: 0.5
+    vflip: 0.5
+    rotate90: 0.5
+    color_jitter:
+      brightness: 0.1
+      contrast: 0.1
+      saturation: 0.1
+      hue: 0.02
+
+loss:
+  bce_weight: 0.5
+  dice_weight: 0.5
+
+output:
+  checkpoints_dir: ${CHECKPOINTS_DIR}/${model.name}
+  logs_dir: ${LOGS_DIR}/${model.name}
+
+

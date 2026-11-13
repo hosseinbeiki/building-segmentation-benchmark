@@ -43,3 +43,4 @@ isort==9.0.2
 # Optional (SAM-Geo zero-shot comparison). Not part of the core environment:
 #   pip install segment-geospatial==1.3.3 leafmap==0.35.0
 # ---------------------------------------------------------------------------
+
