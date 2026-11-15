@@ -1,4 +1,4 @@
-﻿# Review Brief
+# Review Brief
 
 A one-page overview for external reviewers. Read this **before** diving into
 the full `README.md`.
@@ -114,9 +114,9 @@ README §4.)*
   not competitive for building extraction (see README §7.6). Fine-tuning
   (LoRA or decoder) is future work in `IDEAS.md`.
 - **WHU Building cross-dataset test**: not evaluated (bandwidth).
-- **Multi-seed for CNNs**: only SegFormer got 3 seeds. U-Net's gap with
-  SegFormer (~8 pts) exceeds typical seed variance (~1 pt), so this is
-  defensible, but a critic could ask.
+- **Multi-seed**: all three models were retrained with 3 seeds
+  (42, 123, 2024); see README Section 7.5. SegFormer's holdout std (0.003)
+  is 10x tighter than the CNNs' (0.018-0.029).
 - **No hyperparameter search**: intentional — protocol-controlled comparison,
   not SOTA chase.
 
@@ -142,8 +142,6 @@ README §4.)*
    prominently in the abstract, or are they better as "Discussion" material?
 5. "SegFormer loses on small buildings" — is this a fair limitation to
    highlight, or does it reflect threshold choice (0.5) more than architecture?
-6. U-Net's seed variance on holdout is 0.029 (4.8%). Is 3 seeds sufficient
-   to claim "mean" IoU for CNNs, or should we run 5?
 6. U-Net's seed variance on holdout is 0.029 (4.8%). Is 3 seeds sufficient
    to claim "mean" IoU for CNNs, or should we run 5?
 

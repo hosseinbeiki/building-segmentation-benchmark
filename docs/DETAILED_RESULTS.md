@@ -25,7 +25,7 @@ U-Net overfits training cities most (2x SegFormer's gap). SegFormer generalizes
 best. The holdout set being *easier* than Kitsap suggests Kitsap is a
 particularly hard domain — a known hazard of single-split validation.
 
-![Per-city IoU](docs/figures/r1_per_city.png)
+![Per-city IoU](figures/r1_per_city.png)
 
 ### 8.2 Threshold sensitivity (R2)
 
@@ -42,7 +42,7 @@ We keep 0.50 for all comparisons.
 | U-Net++ | 0.30 | 0.5497 | 0.5443 | +0.0054 |
 | SegFormer | 0.35 | 0.5952 | 0.5925 | +0.0027 |
 
-![Threshold sweep](docs/figures/r2_threshold_sweep.png)
+![Threshold sweep](figures/r2_threshold_sweep.png)
 
 ### 8.3 Size-stratified IoU (R7) — most nuanced finding
 
@@ -56,7 +56,7 @@ We keep 0.50 for all comparisons.
 - SegFormer's advantage comes almost entirely from medium-size (+10 pts over U-Net).
 - On large buildings, **U-Net++ beats SegFormer** (0.697 vs 0.655).
 
-![Size-stratified IoU](docs/figures/r7_size_stratified.png)
+![Size-stratified IoU](figures/r7_size_stratified.png)
 
 ### 8.4 Ensemble (R5) — negative result
 
@@ -99,7 +99,7 @@ qualitative analysis into a measurement.
 | Boundary error | 7.36% | 7.39% | **15.67%** |
 | Other | 7.09% | 5.30% | 7.01% |
 
-![Error taxonomy](docs/figures/a4_error_taxonomy.png)
+![Error taxonomy](figures/a4_error_taxonomy.png)
 
 Classification rules (applied in order): empty tiles skipped; well segmented
 if IoU >= 0.7; small-object if GT area < 1,000 px and IoU < 0.4; FP-dominant
