@@ -48,7 +48,7 @@ of negative results.
 7. **Cross-city holdout (Vienna + Tyrol-W) is *easier* than Kitsap val.**
    Counter-intuitive but reproducible; Kitsap happens to be a harder domain.
 
-8. **Zero-shot SAM is not competitive** (IoU 0.205 ± 0.252 vs SegFormer's 0.721).
+8. **Zero-shot SAM is not competitive** (IoU 0.168 ± 0.189 vs SegFormer's 0.719).
    Without fine-tuning, foundation models cannot perform semantic building
    segmentation. Fine-tuning is the natural next step (see §7.6 and `IDEAS.md`).
 
@@ -299,8 +299,8 @@ Three findings that *contradict* common assumptions:
 2. **3-way flip TTA HURTS SegFormer** -- IoU drops 0.688 -> 0.630 (**-5.8%**).
    The model is already approximately flip-invariant from training augmentation.
 
-3. **Zero-shot SAM is not competitive** -- IoU = 0.205 +/- 0.252 (vs SegFormer
-   0.721). Foundation models require in-domain fine-tuning for semantic tasks.
+3. **Zero-shot SAM is not competitive** -- IoU = 0.168 +/- 0.189 (vs SegFormer
+   0.719). Foundation models require in-domain fine-tuning for semantic tasks.
 
 Full analysis: [DETAILED_RESULTS.md](docs/DETAILED_RESULTS.md).
 

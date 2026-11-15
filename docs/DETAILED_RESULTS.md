@@ -11,9 +11,9 @@ provides the complete extended analysis.
 
 ---
 
-## 1. Extended findings (R1-R7) (R1-R7)
+## 1. Extended findings (R1-R7)
 
-### 8.1 Generalization gap (R1)
+### 1.1 Generalization gap (R1)
 
 | Model | In-sample (Austin+Chicago) | Out-of-sample (Kitsap) | Gap |
 |---|---|---|---|
@@ -27,7 +27,7 @@ particularly hard domain — a known hazard of single-split validation.
 
 ![Per-city IoU](figures/r1_per_city.png)
 
-### 8.2 Threshold sensitivity (R2)
+### 1.2 Threshold sensitivity (R2)
 
 Best threshold falls in **0.30-0.35**, but gain over 0.50 is tiny (<0.006 IoU).
 We keep 0.50 for all comparisons.
@@ -44,7 +44,7 @@ We keep 0.50 for all comparisons.
 
 ![Threshold sweep](figures/r2_threshold_sweep.png)
 
-### 8.3 Size-stratified IoU (R7) — most nuanced finding
+### 1.3 Size-stratified IoU (R7) — most nuanced finding
 
 | Model | Small (<500px2) | Medium (500-5000) | Large (>5000) |
 |---|---|---|---|
@@ -58,7 +58,7 @@ We keep 0.50 for all comparisons.
 
 ![Size-stratified IoU](figures/r7_size_stratified.png)
 
-### 8.4 Ensemble (R5) — negative result
+### 1.4 Ensemble (R5) — negative result
 
 | Model | IoU | Precision | Recall |
 |---|---|---|---|
@@ -69,7 +69,7 @@ Uniform ensembling drops IoU by 13.7%. When one model dominates, its confident
 predictions are diluted by weaker CNNs at the decision boundary. Weighted
 ensembling might help but is out of scope.
 
-### 8.5 Test-time augmentation (R4) — negative result
+### 1.5 Test-time augmentation (R4) — negative result
 
 | Mode | IoU | Dice |
 |---|---|---|
