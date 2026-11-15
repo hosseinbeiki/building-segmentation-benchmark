@@ -118,7 +118,7 @@ boundary error if IoU >= 0.5 but Boundary IoU < 0.3; otherwise "other".
    trade-off for attention-based segmentation (softer decision boundaries).
 
 3. **FP rates are similar** across models (~7-8%). The bright-surface and
-   vehicle false positives from sections 10.1-10.2 are architectural, not
+   vehicle false positives from the first two bullets of §10 are architectural, not
    specific to one family.
 
 4. **Small-object failure rates are all low** (~3-4%), despite R7 showing

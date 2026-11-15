@@ -48,7 +48,7 @@ of negative results.
 7. **Cross-city holdout (Vienna + Tyrol-W) is *easier* than Kitsap val.**
    Counter-intuitive but reproducible; Kitsap happens to be a harder domain.
 
-8. **Zero-shot SAM is not competitive** (IoU 0.168 ± 0.189 vs SegFormer's 0.719).
+8. **Zero-shot SAM is not competitive** (IoU 0.168 ± 0.189 vs SegFormer's 0.719 at seed=42; 0.721 ± 0.003 across 3 seeds).
    Without fine-tuning, foundation models cannot perform semantic building
    segmentation. Fine-tuning is the natural next step (see §7.5 and `IDEAS.md`).
 
