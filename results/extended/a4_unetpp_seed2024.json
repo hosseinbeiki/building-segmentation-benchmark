@@ -1,0 +1,20 @@
+{
+  "model": "unetpp_seed2024",
+  "checkpoint": "checkpoints/unetpp_seed2024/best.pt",
+  "val": {
+    "iou": 0.599,
+    "dice": 0.69,
+    "boundary_iou": 0.3975,
+    "precision": 0.8546,
+    "recall": 0.6623
+  },
+  "val_hd95": 130.22,
+  "holdout": {
+    "iou": 0.6486,
+    "dice": 0.7404,
+    "boundary_iou": 0.362,
+    "precision": 0.8228,
+    "recall": 0.7565
+  },
+  "holdout_hd95": 102.29
+}
