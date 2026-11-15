@@ -18,7 +18,7 @@ results, and a fine-grained error taxonomy.
 | U-Net (R34) | 0.623 ± 0.018 | 0.614 ± 0.029 |
 | U-Net++ (R34) | 0.617 ± 0.017 | 0.629 ± 0.018 |
 | **SegFormer-B2** | **0.685 ± 0.011** | **0.721 ± 0.003** |
-| SAM ViT-B (zero-shot) | — | 0.205 ± 0.252 (n=25 tiles) |
+| SAM ViT-B (zero-shot) | — | 0.168 ± 0.189 (n=100 tiles) |
 
 All values are mean ± std across 3 random seeds (42, 123, 2024), except SAM
 (which has no training). Seed=42 values for backward compatibility with the
@@ -106,13 +106,13 @@ U-Net++ uses **2.3x** U-Net's FLOPs for **+1.5 pt** IoU. SegFormer is cheapest
 per IoU point. *(fvcore underestimates SegFormer due to attention; caveat in
 README §4.)*
 
-## What is NOT included
+## What is limited or excluded
 
-- **SAM (zero-shot)**: included but only as a **negative result**. SAM ViT-B
-  zero-shot reached **IoU = 0.205 ± 0.252** on 25 holdout tiles — a 3.5× gap
-  from SegFormer (0.721). Foundation models without in-domain fine-tuning are
-  not competitive for building extraction (see README §7.6). Fine-tuning
-  (LoRA or decoder) is future work in `IDEAS.md`.
+- **SAM (zero-shot)**: included as a **negative result**. SAM ViT-B
+  zero-shot reached **IoU = 0.168 ± 0.189** on 100 holdout tiles — a 4.3×
+  gap from SegFormer (0.719). The 95% CI [0.131, 0.205] confirms SAM
+  cannot match trained models without in-domain fine-tuning (see README
+  §7.6). Fine-tuning (LoRA or decoder) is future work in `IDEAS.md`.
 - **WHU Building cross-dataset test**: not evaluated (bandwidth).
 - **Multi-seed**: all three models were retrained with 3 seeds
   (42, 123, 2024); see README Section 7.5. SegFormer's holdout std (0.003)

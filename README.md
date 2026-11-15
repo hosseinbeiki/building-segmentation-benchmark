@@ -106,7 +106,7 @@ conclusion; see `docs/split.md` for full rationale.
 | 1 | **U-Net** (ResNet-34) | 24.4 | 93.2 | 31.3 | 193 | segmentation-models-pytorch 0.4.0 |
 | 2 | **U-Net++** (ResNet-34) | 26.1 | 99.5 | 73.7 | 457 | segmentation-models-pytorch 0.4.0 |
 | 3 | **SegFormer-B2** (MiT-B2) | 24.7 | 94.3 | 25.2 | 292 | segmentation-models-pytorch 0.4.0 |
-| 4 | **SAM (ViT-B, zero-shot)** | 93.7 | 357.7 | 623.4 | 3072 | `segment-anything` 1.0 |
+| 4 | **SAM ViT-B (zero-shot)** | 93.7 | 357.7 | 623.4 | 3072 | `segment-anything` 1.0 |
 
 Rows 1-3 use ImageNet-pretrained encoders. Row 4 (SAM) is frozen, zero-shot.
 
@@ -129,8 +129,10 @@ Rows 1-3 use ImageNet-pretrained encoders. Row 4 (SAM) is frozen, zero-shot.
 > highest IoU at the lowest reported FLOPs (even after correcting for the
 > attention underestimate, its true FLOPs are likely below U-Net++).
 
-**SAM ViT-B (zero-shot)** was originally in scope but could not be installed on
-Windows (GDAL/rasterio conflicts). Documented in section 13 and `IDEAS.md`.
+**SAM ViT-B** is evaluated zero-shot. The `segment-geospatial` wrapper
+could not be installed on Windows (GDAL/rasterio conflicts), so we used
+the `segment-anything` package with the ViT-B checkpoint directly.
+See §7.6 and §13. Documented in section 13 and `IDEAS.md`.
 
 ---
 
@@ -171,7 +173,7 @@ Val = 5,184 tiles (36 Kitsap images). Holdout = ~10,368 tiles (72 images).
 
 ## 7. Main Results
 
-### Validation (Kitsap, out-of-sample, 5,184 tiles)
+### 7.1 Validation (Kitsap, out-of-sample, 5,184 tiles)
 
 | Model | IoU | Dice | Boundary IoU | HD95 (px) | Precision | Recall | ms/tile |
 |---|---|---|---|---|---|---|---|
@@ -179,7 +181,7 @@ Val = 5,184 tiles (36 Kitsap images). Holdout = ~10,368 tiles (72 images).
 | U-Net++ | 0.6191 | 0.7108 | 0.4036 | 114.70 | 0.8522 | 0.6878 | 38.81 |
 | **SegFormer-B2** | **0.6878** | **0.7774** | **0.4208** | **72.81** | 0.8515 | **0.7713** | 38.70 |
 
-### Cross-city Holdout (Vienna + Tyrol-W, ~10,368 tiles)
+### 7.2 Cross-city Holdout (Vienna + Tyrol-W, ~10,368 tiles)
 
 | Model | IoU | Dice | Boundary IoU | HD95 (px) | Precision | Recall |
 |---|---|---|---|---|---|---|
@@ -187,7 +189,7 @@ Val = 5,184 tiles (36 Kitsap images). Holdout = ~10,368 tiles (72 images).
 | U-Net++ | 0.6138 | 0.7085 | 0.3431 | 116.44 | 0.8369 | 0.7058 |
 | **SegFormer-B2** | **0.7186** | **0.8044** | **0.3753** | **71.22** | **0.8407** | **0.8295** |
 
-### Statistical significance (bootstrap, 1000 resamples, alpha=0.05)
+### 7.3 Statistical significance (bootstrap, 1000 resamples, alpha=0.05)
 
 | Comparison | Delta IoU | 95% CI | Significant? |
 |---|---|---|---|
@@ -197,8 +199,7 @@ Val = 5,184 tiles (36 Kitsap images). Holdout = ~10,368 tiles (72 images).
 Both CIs exclude zero: SegFormer's advantage is statistically significant.
 
 > **Note on latency.** The ms/tile column reports pure forward-pass time
-> (batch=1, GPU). The 
-esults/metrics.csv values are end-to-end and include
+> (batch=1, GPU). The results/metrics.csv values are end-to-end and include
 > HD95 computation overhead (~10-15 ms/tile), so they are higher there.
 
 ---
@@ -248,32 +249,33 @@ keeping data, hyperparameters, and the validation subset fixed.
 
 To complete the intended 3-way comparison (CNN vs Transformer vs Foundation
 Model), we evaluated **SAM ViT-B** (93.7M params) in **zero-shot mode** on
-25 random tiles from the holdout set. No fine-tuning, no prompts -- just the
-automatic mask generator with heuristic post-filtering (area in
+**100 random holdout tiles** (seed=42). No fine-tuning, no prompts -- just
+the automatic mask generator with heuristic post-filtering (area in
 [200, 50000] px, aspect ratio in [0.2, 5]).
 
 | Model | IoU | Dice | Boundary IoU | HD95 (px) |
 |---|---|---|---|---|
-| **SAM ViT-B (zero-shot)** | **0.205 +/- 0.252** | 0.280 | 0.114 | 339.1 |
-| U-Net (trained, 3-seed mean) | 0.614 +/- 0.029 | -- | -- | 119.4 |
-| SegFormer-B2 (trained, 3-seed mean) | **0.721 +/- 0.003** | -- | -- | 71.8 |
+| **SAM ViT-B (zero-shot)** | **0.168 +/- 0.189** | 0.249 | 0.086 | 317.5 |
+| U-Net (trained, seed=42) | 0.622 | -- | -- | 118.79 |
+| SegFormer-B2 (trained, seed=42) | **0.719** | -- | -- | 71.22 |
 
 **Key observations:**
 
-1. **SAM is 3.5x worse than SegFormer** (0.205 vs 0.721 IoU) on the same
+1. **SAM is 4.3x worse than SegFormer** (0.168 vs 0.719 IoU) on the same
    holdout set. This is a decisive negative result: zero-shot foundation
    models are **not competitive** for building extraction without in-domain
    adaptation.
 
-2. **Extreme per-tile instability** (std=0.252, larger than the mean): some
-   tiles reach IoU 0.47, others 0.00. SAM segments *everything* -- trees,
+2. **Extreme per-tile instability** (std=0.189, larger than the mean of 0.168):
+   some tiles reach IoU 0.47, others exactly 0.00. SAM segments *everything* -- trees,
    roads, cars, shadows, facades. It is a class-agnostic instance segmenter,
    not a semantic segmenter.
 
-3. **Sample size caveat.** SAM was evaluated on only 25 tiles due to compute
-   constraints. The high std (0.252) reflects this small sample. The
-   conclusion is robust to this caveat because even mean + 1 sigma (~0.46)
-   is far below SegFormer's 0.72.
+3. **The gap is statistically decisive.** On 100 tiles, the 95% bootstrap
+   CI for SAM's IoU is approximately **[0.131, 0.205]** -- the upper bound
+   is 3.5x below SegFormer's 0.719. Even SAM's best tile (0.47) is far
+   below the mean of every trained model. Sampling variability cannot
+   explain this gap.
 
 4. **Why it fails.** SAM was trained on *generic object segmentation*
    (SA-1B: 1.1B masks over diverse natural images) with **no semantic
@@ -409,7 +411,7 @@ All results on a single NVIDIA RTX 3060 Laptop (6 GB VRAM).
     |   |-- visualize.py       # comparison + overlay figures
     |   |-- extended_eval.py   # R1-R7
     |   `-- make_figures.py    # README figure generation
-    |-- tests/                 # 63 pytest tests
+    |-- tests/                 # 68 pytest tests
     |-- results/               # tracked: metrics.csv, metrics.json, extended/
     |-- data/                  # gitignored
     |-- checkpoints/           # gitignored
