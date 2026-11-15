@@ -50,7 +50,7 @@ of negative results.
 
 8. **Zero-shot SAM is not competitive** (IoU 0.168 ± 0.189 vs SegFormer's 0.719).
    Without fine-tuning, foundation models cannot perform semantic building
-   segmentation. Fine-tuning is the natural next step (see §7.6 and `IDEAS.md`).
+   segmentation. Fine-tuning is the natural next step (see §7.5 and `IDEAS.md`).
 
 9. **SegFormer is 10x more seed-stable than CNNs on holdout.** Holdout IoU
    std: SegFormer 0.003 (0.37%), U-Net++ 0.018 (2.81%), U-Net 0.029 (4.79%).
@@ -110,10 +110,10 @@ conclusion; see `docs/split.md` for full rationale.
 
 Rows 1-3 use ImageNet-pretrained encoders. Row 4 (SAM) is frozen, zero-shot.
 
-> **SAM (row 4) is zero-shot, no fine-tuning.** Evaluated on 25 random
+> **SAM (row 4) is zero-shot, no fine-tuning.** Evaluated on 100 random
 > holdout tiles (seed=42) with \`SamAutomaticMaskGenerator\` + heuristic post-filtering
-> (area ∈ [200, 50000] px, aspect ratio ∈ [0.2, 5]). Result: IoU=0.205 ± 0.252,
-> far below trained models. See §7.6 for full analysis; foundation models clearly
+> (area ∈ [200, 50000] px, aspect ratio ∈ [0.2, 5]). Result: IoU=0.168 ± 0.189,
+> far below trained models. See §7.5 for full analysis; foundation models clearly
 > require in-domain fine-tuning for this task. FLOPs and peak GPU memory measured at batch=1, 512x512 input on the same RTX 3060 Laptop used for training.
 
 > **FLOPs caveat.** `fvcore` does not count attention operations (`softmax`,
@@ -132,7 +132,7 @@ Rows 1-3 use ImageNet-pretrained encoders. Row 4 (SAM) is frozen, zero-shot.
 **SAM ViT-B** is evaluated zero-shot. The `segment-geospatial` wrapper
 could not be installed on Windows (GDAL/rasterio conflicts), so we used
 the `segment-anything` package with the ViT-B checkpoint directly.
-See §7.6 and §13. Documented in section 13 and `IDEAS.md`.
+See §7.5 and `IDEAS.md`.
 
 ---
 
@@ -204,7 +204,7 @@ Both CIs exclude zero: SegFormer's advantage is statistically significant.
 
 ---
 
-### 7.5 Multi-seed validation
+### 7.4 Multi-seed validation
 
 Every model was retrained with three independent random seeds (42, 123, 2024),
 keeping data, hyperparameters, and the validation subset fixed.
@@ -245,7 +245,7 @@ keeping data, hyperparameters, and the validation subset fixed.
 
 ---
 
-### 7.6 Zero-shot SAM (negative result)
+### 7.5 Zero-shot SAM (negative result)
 
 To complete the intended 3-way comparison (CNN vs Transformer vs Foundation
 Model), we evaluated **SAM ViT-B** (93.7M params) in **zero-shot mode** on
@@ -425,8 +425,8 @@ All results on a single NVIDIA RTX 3060 Laptop (6 GB VRAM).
   Windows (GDAL/rasterio); we used the simpler `segment-anything` package with
   the ViT-B checkpoint instead. Full fine-tuning (LoRA or decoder) is not
   attempted — this would be a separate project (see `IDEAS.md`). Zero-shot SAM
-  reached 0.205 IoU (§7.6), confirming that in-domain training is necessary.
-- **Single-GPU, three seeds** -- all models trained with 3 seeds (42, 123, 2024) on a single RTX 3060. Section 7.5 reports full multi-seed statistics; Section 7 keeps seed=42 values for backward compatibility with R1-R7 analyses.
+  reached 0.168 IoU (§7.5), confirming that in-domain training is necessary.
+- **Single-GPU, three seeds** -- all models trained with 3 seeds (42, 123, 2024) on a single RTX 3060. Section 7.4 reports full multi-seed statistics; Section 7 keeps seed=42 values for backward compatibility with R1-R7 analyses.
 - **Small in-sample test (R1)** — 5 images per city (Austin, Chicago).
   Indicative, not definitive.
 - **No multi-dataset comparison** — WHU Building (in `IDEAS.md`) not evaluated.

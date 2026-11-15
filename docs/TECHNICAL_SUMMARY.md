@@ -112,7 +112,7 @@ README §4.)*
   zero-shot reached **IoU = 0.168 ± 0.189** on 100 holdout tiles — a 4.3×
   gap from SegFormer (0.719). The 95% CI [0.131, 0.205] confirms SAM
   cannot match trained models without in-domain fine-tuning (see README
-  §7.6). Fine-tuning (LoRA or decoder) is future work in `IDEAS.md`.
+  §7.5). Fine-tuning (LoRA or decoder) is future work in `IDEAS.md`.
 - **WHU Building cross-dataset test**: not evaluated (bandwidth).
 - **Multi-seed**: all three models were retrained with 3 seeds
   (42, 123, 2024); see README Section 7.5. SegFormer's holdout std (0.003)
@@ -136,7 +136,7 @@ README §4.)*
    "seed-robust advantage", or should we add more seeds?
 2. The cross-city holdout (vienna + tyrol-w) is **easier** than the val set
    (kitsap). Is this a problem, or an interesting finding worth highlighting?
-3. SAM zero-shot gave 0.205 IoU. Is that sufficient as a "foundation model
+3. SAM zero-shot gave 0.168 IoU. Is that sufficient as a "foundation model
    negative result", or should we invest ~1 day trying LoRA fine-tuning?
 4. The negative results (ensemble/TTA hurt) — should they be featured more
    prominently in the abstract, or are they better as "Discussion" material?
