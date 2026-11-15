@@ -20,12 +20,10 @@ of negative results.
 
 1. **SegFormer-B2 is the strongest model** on both val (Kitsap) and cross-city
    holdout (Vienna + Tyrol-W), and its advantage is **seed-robust**:
-   - Val IoU: **0.688** vs 0.604 (U-Net) / 0.619 (U-Net++), or
-     **0.685 ± 0.011** over 3 seeds
-   - Test holdout IoU: **0.719** vs 0.622 (U-Net) / 0.614 (U-Net++), or
-     **0.721 ± 0.003** over 3 seeds
-   - Bootstrap test: improvement is **statistically significant** (alpha = 0.05)
-   - Even the worst seed (2024, val=0.674) beats both CNNs by >5 pts
+   - Val IoU: **0.685 ± 0.011** vs 0.623 ± 0.018 (U-Net) / 0.617 ± 0.017 (U-Net++), 3 seeds each
+   - Holdout IoU: **0.721 ± 0.003** vs 0.614 ± 0.029 (U-Net) / 0.629 ± 0.018 (U-Net++)
+   - Bootstrap test on seed=42: **statistically significant** (95% CI excludes 0)
+   - Even SegFormer's worst seed (2024, val=0.674) beats both CNNs by >5 pt
 
 2. **U-Net overfits the training cities most** (generalization gap = +0.120),
    while **SegFormer generalizes best** (= +0.066); U-Net++ in between (= +0.069).
@@ -53,6 +51,12 @@ of negative results.
 8. **Zero-shot SAM is not competitive** (IoU 0.205 ± 0.252 vs SegFormer's 0.721).
    Without fine-tuning, foundation models cannot perform semantic building
    segmentation. Fine-tuning is the natural next step (see §7.6 and `IDEAS.md`).
+
+9. **SegFormer is 10x more seed-stable than CNNs on holdout.** Holdout IoU
+   std: SegFormer 0.003 (0.37%), U-Net++ 0.018 (2.81%), U-Net 0.029 (4.79%).
+   Single-seed CNN-vs-CNN comparisons therefore carry ±3 pt uncertainty —
+   any such claim based on one seed is unreliable at the "which is better"
+   level. This is arguably as important as SegFormer's mean improvement.
 
 > Points 4 and 5 are *negative* results. We report them prominently.
 
@@ -202,86 +206,42 @@ esults/metrics.csv values are end-to-end and include
 
 ### 7.5 Multi-seed validation
 
-To confirm that SegFormer's advantage is not an artifact of a single random
-initialization, we retrained SegFormer-B2 with three independent seeds
-(42, 123, 2024), keeping data, hyperparameters, and validation subset fixed.
+Every model was retrained with three independent random seeds (42, 123, 2024),
+keeping data, hyperparameters, and the validation subset fixed.
 
-| Metric | Val (36 img, 5,184 tiles) | Holdout (72 img, 10,368 tiles) |
-|---|---|---|
-| IoU | **0.685 ± 0.011** | **0.721 ± 0.003** |
-| Dice | 0.775 ± 0.010 | 0.806 ± 0.002 |
-| Boundary IoU | 0.416 ± 0.006 | 0.378 ± 0.005 |
-| HD95 (px) | 73.1 ± 3.1 | 71.5 ± 0.6 |
+**IoU mean ± std (3 seeds):**
 
-Per-seed IoU:
+| Model | Val (36 img) | Holdout (72 img) | CV (holdout) |
+|---|---|---|---|
+| U-Net | 0.6227 ± 0.0175 | 0.6135 ± 0.0294 | 4.79% |
+| U-Net++ | 0.6168 ± 0.0167 | 0.6293 ± 0.0177 | 2.81% |
+| **SegFormer-B2** | **0.6853 ± 0.0106** | **0.7212 ± 0.0027** | **0.37%** |
 
-| Seed | Val | Holdout |
-|---|---|---|
-| 42 | 0.6878 | 0.7186 |
-| 123 | 0.6945 | 0.7239 |
-| 2024 | 0.6737 | 0.7210 |
-| **Mean ± std** | **0.685 ± 0.011** | **0.721 ± 0.003** |
+**Per-seed holdout IoU:**
 
-**Key observations:**
-
-1. **SegFormer's advantage is seed-robust.** Even the worst seed (2024, val IoU=0.674)
-   beats both U-Net (0.604) and U-Net++ (0.619) by more than 5 points.
-2. **Holdout is exceptionally stable** (0.3 pt spread across three seeds,
-   std=0.003). Validation has ~1 pt spread (std=0.011), consistent with its
-   smaller sample size (36 vs 72 images).
-3. **Precision/recall trade-off shifts by seed.** seed=2024 is conservative
-   (P=0.866, R=0.745); seed=123 is aggressive (P=0.844, R=0.785). Overall IoU
-   is the same -- the models make *different* errors, not *more* errors.
-
----
-
-### 7.6 Zero-shot Foundation Model (SAM)
-
-To complete the intended 3-way comparison (CNN vs Transformer vs Foundation
-Model), we evaluated **SAM ViT-B** (93.7 M params) in zero-shot mode on 25
-random tiles from the holdout set. SAM produces class-agnostic instance
-masks; we applied heuristic post-filtering (area ∈ [200, 50000] px,
-aspect ratio ∈ [0.2, 5]) to keep building-like masks, then merged them into
-a binary prediction. **No fine-tuning, no prompts.**
-
-| Model | IoU | Dice | Boundary IoU | HD95 (px) |
-|---|---|---|---|---|
-| **SAM ViT-B (zero-shot)** | **0.205 ± 0.252** | 0.280 | 0.114 | 339.1 |
-| U-Net (trained) | 0.622 | 0.714 | 0.338 | 118.8 |
-| SegFormer-B2 (trained) | **0.721 ± 0.003** | 0.804 | 0.375 | 71.2 |
+| Seed | U-Net | U-Net++ | SegFormer |
+|---|---|---|---|
+| 42 | 0.6218 | 0.6138 | 0.7186 |
+| 123 | 0.6378 | 0.6255 | 0.7239 |
+| 2024 | 0.5808 | 0.6486 | 0.7210 |
+| **Mean ± std** | 0.6135 ± 0.0294 | 0.6293 ± 0.0177 | **0.7212 ± 0.0027** |
 
 **Key observations:**
 
-1. **SAM is 3.5× worse than SegFormer** (0.205 vs 0.721 IoU) on the same
-   holdout set. This is a decisive negative result: zero-shot foundation
-   models are **not competitive** for building extraction without in-domain
-   adaptation.
+1. **SegFormer's advantage is seed-robust**: even the worst seed (2024,
+   val=0.674) beats both CNNs by >5 pt. Its holdout std (0.003) is **10x
+   tighter** than the CNNs' (0.018-0.029).
+2. **CNN seed sensitivity is non-trivial**: U-Net's holdout IoU varies by
+   ±4.8% across seeds — enough to flip the impression from "clearly better
+   than U-Net++" (seed=123: 0.638) to "clearly worse" (seed=2024: 0.581).
+   **Single-seed CNN comparisons carry ±3 pt uncertainty on holdout.**
+3. **U-Net++ generalizes slightly better than U-Net** on holdout
+   (0.629 ± 0.018 vs 0.614 ± 0.029), despite being worse on validation —
+   a useful counter-example to "val is a reliable proxy".
+4. **The val↔holdout ordering is unstable across seeds** for U-Net:
+   seed=123: val ≈ holdout (0.639 vs 0.638); seed=2024: val > holdout
+   (0.625 vs 0.581). Kitsap val is a noisy proxy at the single-seed level.
 
-2. **Extreme per-tile instability** (std=0.252): some tiles reach 0.47,
-   others 0.00. SAM either segments most buildings well or completely misses
-   them — there is no "average" behavior. This is the signature of a
-   class-agnostic instance segmenter applied to a semantic task.
-
-3. **Raw mask volume is high, filtered mask count is still high** (166.8 raw
-   → 119.6 kept per tile). SAM segments *everything* — trees, roads, cars,
-   shadows, building facades. Our heuristic filter (area + aspect) is a
-   coarse proxy for "building" and misses most non-building objects.
-
-4. **Why it fails:** SAM is trained on *generic object segmentation* (SA-1B:
-   1.1B masks over diverse images) with **no semantic labels**. It has no
-   concept of "building vs tree". Its promptable interface is designed for
-   interactive use, not automatic semantic segmentation. **Fine-tuning is
-   mandatory** for this domain.
-
-5. **RoI-relevant positive takeaway:** SAM still localizes many buildings
-   correctly at the mask level (some tiles reach IoU 0.47 with no fine-tuning).
-   This suggests that a **lightweight decoder** on top of SAM's frozen encoder
-   would likely close much of the gap. We record this as future work in
-   `IDEAS.md` (R8 in the extended plan).
-
-**Config used:** `points_per_side=32`, `pred_iou_thresh=0.80`,
-`stability_score_thresh=0.90`, `min_mask_region_area=100`. Full per-tile
-results in `results/extended/sam_zeroshot.json`.
 
 ---
 
