@@ -15,7 +15,7 @@ try:
 except ImportError as e:  # pragma: no cover
     raise ImportError(
         "segmentation-models-pytorch is required. Install with "
-        "`pip install segmentation-models-pytorch==0.3.4`."
+        "`pip install segmentation-models-pytorch>=0.4.0`."
     ) from e
 
 

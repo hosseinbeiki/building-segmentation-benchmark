@@ -71,3 +71,6 @@ results/extended/**/*.png
 
 # ---------- pytest cache ----------
 .pytest_cache/
+
+# ---------- Archive (deprecated files) ----------
+results/archive/
