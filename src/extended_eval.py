@@ -27,7 +27,7 @@ import torch
 from scipy import ndimage as ndi
 
 from .config import load_config, repo_root
-from .data import InriaTiledDataset, list_inria_samples, spatial_split_by_city
+from .data import InriaSample, InriaTiledDataset, list_inria_samples, spatial_split_by_city
 from .evaluate import evaluate_checkpoint, load_checkpoint
 
 
