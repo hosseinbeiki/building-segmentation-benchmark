@@ -64,20 +64,40 @@ def _load_models(device):
     return out
 
 
-def _val_loader(cfg, samples=None):
+def _val_loader(cfg, samples=None, split="val"):
+    """Build a DataLoader for val (Kitsap) or holdout (Vienna+Tyrol-W).
+
+    split="val"     -> spatial split from train/, val_city=Kitsap
+    split="holdout" -> test_holdout/ (Vienna + Tyrol-W, never seen)
+    """
     from torch.utils.data import DataLoader
-    root = repo_root() / cfg["data"]["root"]
-    if samples is None:
-        all_s = list_inria_samples(root, "train", require_masks=True)
-        _, samples = spatial_split_by_city(
-            all_s, val_city=cfg["data"].get("val_city", "kitsap")
-        )
+    if split == "holdout":
+        root_ho = repo_root() / "data" / "raw" / "inria" / "test_holdout"
+        imgs = sorted((root_ho / "images").glob("*.tif"))
+        gts = {p.name: p for p in (root_ho / "gt").glob("*.tif")}
+        samples = []
+        for ip in imgs:
+            if ip.name in gts:
+                st = ip.stem
+                city = "vienna" if st.startswith("vienna") else (
+                    "tyrol-w" if st.startswith("tyrol-w") else "unknown"
+                )
+                samples.append(InriaSample(
+                    image_path=ip, mask_path=gts[ip.name], city=city
+                ))
+    else:
+        root = repo_root() / cfg["data"]["root"]
+        if samples is None:
+            all_s = list_inria_samples(root, "train", require_masks=True)
+            _, samples = spatial_split_by_city(
+                all_s, val_city=cfg["data"].get("val_city", "kitsap")
+            )
     ds = InriaTiledDataset(
         samples,
         tile_size=int(cfg["data"]["tile_size"]),
         overlap=int(cfg["data"]["inference_overlap"]),
     )
-    return DataLoader(ds, batch_size=4, shuffle=False, num_workers=2, pin_memory=True), samples
+    return DataLoader(ds, batch_size=4, shuffle=False, num_workers=0, pin_memory=False), samples
 
 
 # ---------------------------------------------------------------------------
@@ -129,9 +149,9 @@ def r1_per_city(models, cfg, device, n_per_city=5):
 # R2 — Threshold sweep
 # ---------------------------------------------------------------------------
 
-def r2_threshold_sweep(models, cfg, device, n_bins=256):
+def r2_threshold_sweep(models, cfg, device, split="val", n_bins=256):
     _ensure_out()
-    loader, _ = _val_loader(cfg)
+    loader, _ = _val_loader(cfg, split=split)
     thresholds = np.arange(0.05, 1.00, 0.05)
     rows = []
     for name, model in models.items():
@@ -193,9 +213,9 @@ def r2_threshold_sweep(models, cfg, device, n_bins=256):
 # R3 — Bootstrap CI + pairwise significance
 # ---------------------------------------------------------------------------
 
-def r3_bootstrap_ci(models, cfg, device, n_boot=1000):
+def r3_bootstrap_ci(models, cfg, device, split="val", n_boot=1000):
     _ensure_out()
-    loader, samples = _val_loader(cfg)
+    loader, samples = _val_loader(cfg, split=split)
     n_img = len(samples)
     rng = np.random.default_rng(42)
     results = {}
@@ -249,19 +269,18 @@ def r3_bootstrap_ci(models, cfg, device, n_boot=1000):
         per_image_prec[name] = prec_pi
         per_image_rec[name] = rec_pi
 
-    # Pairwise significance: segformer vs others
+    # Pairwise significance: paired bootstrap (same indices for both models)
     if "segformer" in per_image_iou:
         pairwise = {}
-        for other, arr in per_image_iou.items():
+        a = per_image_iou["segformer"]
+        for other, b in per_image_iou.items():
             if other == "segformer":
                 continue
-            a = per_image_iou["segformer"]
-            b = arr
-            diffs = np.array([
-                a[rng.integers(0, n_img, n_img)].mean()
-                - b[rng.integers(0, n_img, n_img)].mean()
-                for _ in range(n_boot)
-            ])
+            # Paired resampling: same index array for both models per iteration
+            diffs = np.empty(n_boot, dtype=np.float64)
+            for k in range(n_boot):
+                idx = rng.integers(0, n_img, n_img)
+                diffs[k] = a[idx].mean() - b[idx].mean()
             ci_low = float(np.percentile(diffs, 2.5))
             ci_high = float(np.percentile(diffs, 97.5))
             pairwise[f"segformer_vs_{other}"] = {
@@ -269,6 +288,8 @@ def r3_bootstrap_ci(models, cfg, device, n_boot=1000):
                 "ci_low": ci_low,
                 "ci_high": ci_high,
                 "significant": bool(ci_low > 0 or ci_high < 0),
+                "n_boot": n_boot,
+                "resampling": "paired",
             }
         results["_pairwise"] = pairwise
 
@@ -281,23 +302,40 @@ def r3_bootstrap_ci(models, cfg, device, n_boot=1000):
 # R4 — Test-time augmentation (3-way)
 # ---------------------------------------------------------------------------
 
-def r4_tta(models, cfg, device):
+def r4_tta(models, cfg, device, split="val"):
     _ensure_out()
-    loader, samples = _val_loader(cfg)
+    loader, samples = _val_loader(cfg, split=split)
     n_img = len(samples)
     rows = []
 
     for name, model in models.items():
         print(f"[R4] {name} — running identity + 3-way TTA")
 
-        # Identity baseline (single pass)
-        m0 = evaluate_checkpoint(model, loader, device, split="val")
+        # Identity (per-image aggregation, same as TTA below for fair comparison)
+        tp_id = np.zeros(n_img, dtype=np.int64)
+        fp_id = np.zeros(n_img, dtype=np.int64)
+        fn_id = np.zeros(n_img, dtype=np.int64)
+        with torch.no_grad():
+            for images, masks, meta in loader:
+                pred = (torch.sigmoid(model(images.to(device))) > 0.5).cpu()
+                gt = (masks > 0.5).cpu()
+                tp_b = (pred & gt).sum(dim=(1, 2, 3)).numpy()
+                fp_b = (pred & ~gt).sum(dim=(1, 2, 3)).numpy()
+                fn_b = (~pred & gt).sum(dim=(1, 2, 3)).numpy()
+                for b in range(images.size(0)):
+                    i = int(meta[b][0].item())
+                    tp_id[i] += tp_b[b]; fp_id[i] += fp_b[b]; fn_id[i] += fn_b[b]
+        iou_id_pi = tp_id / np.maximum(1, tp_id + fp_id + fn_id)
+        dice_id_pi = 2 * tp_id / np.maximum(1, 2 * tp_id + fp_id + fn_id)
+        m_iou = float(iou_id_pi.mean())
+        m_dice = float(dice_id_pi.mean())
         rows.append({
             "model": name, "mode": "identity",
-            "iou": round(m0["iou"], 6), "dice": round(m0["dice"], 6),
-            "boundary_iou": round(m0["boundary_iou"], 6),
+            "iou": round(m_iou, 6), "dice": round(m_dice, 6),
+            "boundary_iou": float("nan"),
+            "metric": "per_image_aggregated",
         })
-        print(f"       identity  IoU={m0['iou']:.4f}")
+        print(f"       identity  IoU={m_iou:.4f}  (per-image)")
 
         # 3-way TTA
         tp = np.zeros(n_img, dtype=np.int64)
@@ -325,9 +363,10 @@ def r4_tta(models, cfg, device):
             "iou": round(float(iou_pi.mean()), 6),
             "dice": round(float(dice_pi.mean()), 6),
             "boundary_iou": float("nan"),
+            "metric": "per_image_aggregated",
         })
         print(f"       tta_3way  IoU={iou_pi.mean():.4f}  "
-              f"(+{100 * (iou_pi.mean() - m0['iou']):.2f}%)")
+              f"(delta {100 * (iou_pi.mean() - m_iou):+.2f}% vs identity)")
 
     out = OUT / "r4_tta.csv"
     with out.open("w", newline="", encoding="utf-8") as f:
@@ -340,9 +379,9 @@ def r4_tta(models, cfg, device):
 # R5 — Ensemble
 # ---------------------------------------------------------------------------
 
-def r5_ensemble(models, cfg, device):
+def r5_ensemble(models, cfg, device, split="val"):
     _ensure_out()
-    loader, samples = _val_loader(cfg)
+    loader, samples = _val_loader(cfg, split=split)
     n_img = len(samples)
     tp = np.zeros(n_img, dtype=np.int64)
     fp = np.zeros(n_img, dtype=np.int64)
@@ -371,12 +410,15 @@ def r5_ensemble(models, cfg, device):
     prec_pi = tp / np.maximum(1, tp + fp)
     rec_pi = tp / np.maximum(1, tp + fn)
 
+    dice_pi = 2 * tp / np.maximum(1, 2 * tp + fp + fn)
     rows = [{
         "model": "ensemble_3",
         "n_images": n_img,
         "iou": round(float(iou_pi.mean()), 6),
+        "dice": round(float(dice_pi.mean()), 6),
         "precision": round(float(prec_pi.mean()), 6),
         "recall": round(float(rec_pi.mean()), 6),
+        "metric": "per_image_aggregated",
     }]
     out = OUT / "r5_ensemble.csv"
     with out.open("w", newline="", encoding="utf-8") as f:
@@ -390,7 +432,7 @@ def r5_ensemble(models, cfg, device):
 # R6 — Failure taxonomy
 # ---------------------------------------------------------------------------
 
-def r6_failures(models, cfg, device, n_worst=5):
+def r6_failures(models, cfg, device, split="val", n_worst=5):
     """Find the N worst tiles per model (memory-safe via min-heap).
 
     Previous version stored per-tile images/masks/probs for all 5184 tiles,
@@ -515,9 +557,9 @@ def r6_failures(models, cfg, device, n_worst=5):
 # R7 — Size-stratified IoU
 # ---------------------------------------------------------------------------
 
-def r7_size_stratified(models, cfg, device):
+def r7_size_stratified(models, cfg, device, split="val"):
     _ensure_out()
-    loader, _ = _val_loader(cfg)
+    loader, _ = _val_loader(cfg, split=split)
     bins = ["small(<500px2)", "medium(500-5000)", "large(>5000)"]
     data = {name: {b: {"tp": 0, "fp": 0, "fn": 0} for b in bins} for name in models}
 
@@ -577,7 +619,7 @@ def r7_size_stratified(models, cfg, device):
 
 def main():
     parser = argparse.ArgumentParser(description="Extended evaluation (R1-R7).")
-    parser.add_argument("--split", default="val", choices=("val",))
+    parser.add_argument("--split", default="val", choices=("val", "holdout"))
     parser.add_argument("--city-sample", type=int, default=5)
     parser.add_argument("--only", type=str, default=None,
                         help="Comma-separated subset, e.g. 'r2,r3'")
@@ -618,17 +660,17 @@ def main():
     if run("r1"):
         r1_per_city(models, cfg, device, n_per_city=args.city_sample)
     if run("r2"):
-        r2_threshold_sweep(models, cfg, device)
+        r2_threshold_sweep(models, cfg, device, split=args.split)
     if run("r3"):
-        r3_bootstrap_ci(models, cfg, device)
+        r3_bootstrap_ci(models, cfg, device, split=args.split)
     if run("r4"):
-        r4_tta(models, cfg, device)
+        r4_tta(models, cfg, device, split=args.split)
     if run("r5"):
-        r5_ensemble(models, cfg, device)
+        r5_ensemble(models, cfg, device, split=args.split)
     if run("r6"):
-        r6_failures(models, cfg, device)
+        r6_failures(models, cfg, device, split=args.split)
     if run("r7"):
-        r7_size_stratified(models, cfg, device)
+        r7_size_stratified(models, cfg, device, split=args.split)
     print(f"\n[done] total time: {time.time() - t0:.1f}s")
 
 
