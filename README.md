@@ -5,10 +5,10 @@ A reproducible benchmark comparing **CNN** (U-Net, U-Net++), a **Transformer**
 aerial imagery, with statistically-grounded evaluation and explicit reporting
 of negative results.
 
-> **TL;DR** SegFormer-B2 significantly outperforms both CNN baselines
-> (delta IoU = +0.070 to +0.082, 95% bootstrap CI excludes 0). Naive
-> ensembling and test-time augmentation **hurt** performance — an honest
-> negative result in a field dominated by "X beats Y" claims.
+> **TL;DR** SegFormer-B2 significantly outperforms both CNN baselines on
+> the cross-city holdout (delta IoU = +0.129 to +0.136, paired bootstrap
+> 95% CI excludes 0). Uniform 3-model ensembling hurts (-6.0%); 3-way flip
+> TTA slightly *helps* (+2.1%). Both directions reported.
 
 > **Navigation.** [TECHNICAL_SUMMARY.md](docs/TECHNICAL_SUMMARY.md) (1-page overview) |
 > [DETAILED_RESULTS.md](docs/DETAILED_RESULTS.md) (deep dive) |
@@ -39,12 +39,17 @@ of negative results.
 
 ## 1. Key Findings
 
-1. **SegFormer-B2 is the strongest model** on both val (Kitsap) and cross-city
-   holdout (Vienna + Tyrol-W), and its advantage is **seed-robust**:
-   - Val IoU: **0.685 ± 0.011** vs 0.623 ± 0.018 (U-Net) / 0.617 ± 0.017 (U-Net++), 3 seeds each
-   - Holdout IoU: **0.721 ± 0.003** vs 0.614 ± 0.029 (U-Net) / 0.629 ± 0.018 (U-Net++)
-   - Bootstrap test on seed=42: **statistically significant** (95% CI excludes 0)
-   - Even SegFormer's worst seed (2024, val=0.674) beats both CNNs by >5 pt
+1. **SegFormer-B2 is the strongest model** on the truly out-of-sample
+   cross-city holdout (Vienna + Tyrol-W, 72 images, 10,368 tiles):
+   - Holdout IoU (per-tile, 3-seed mean): **0.721 ± 0.003**
+     vs 0.614 ± 0.029 (U-Net) / 0.629 ± 0.018 (U-Net++)
+   - Holdout IoU (per-image, seed=42, ablation baseline): **0.714**
+     vs 0.578 (U-Net) / 0.585 (U-Net++)
+   - Paired bootstrap 95% CI on holdout (per-image):
+     SegFormer - U-Net = **+0.136 [+0.111, +0.164]**;
+     SegFormer - U-Net++ = **+0.129 [+0.114, +0.145]** — both significant
+   - Val (Kitsap, used for model selection): 0.685 ± 0.011 (3 seeds); this
+     is upward-biased and not the reference number
 
 2. **U-Net overfits the training cities most** (generalization gap = +0.120),
    while **SegFormer generalizes best** (= +0.066); U-Net++ in between (= +0.069).
@@ -328,19 +333,27 @@ results in `results/extended/sam_zeroshot.json`.
 
 ---
 
-## 8. Negative Results
+## 8. Ablations
 
-Three findings that *contradict* common assumptions:
+Two experiments on SegFormer-B2 (per-image IoU on holdout, 72 images):
 
-1. **Uniform ensembling of 3 models HURTS** -- IoU drops 0.688 -> 0.594
-   (**-13.7%**). When one model dominates, averaging dilutes its confident
-   predictions at the decision boundary.
+1. **Uniform 3-model ensembling hurts (mildly).** IoU drops from **0.714**
+   (SegFormer alone) to **0.671** (uniform average of U-Net + U-Net++ +
+   SegFormer sigmoids), a **-6.0%** relative drop. When one model dominates,
+   averaging dilutes its confident predictions at the decision boundary.
+   *(Correction: an earlier draft reported -13.7%, an artifact of comparing
+   ensemble per-image IoU against a per-tile baseline.)*
 
-2. **3-way flip TTA HURTS SegFormer** -- IoU drops 0.688 -> 0.630 (**-5.8%**).
-   The model is already approximately flip-invariant from training augmentation.
+2. **3-way flip TTA helps (mildly).** IoU rises from **0.714** (identity)
+   to **0.729** (average of identity, h-flip, v-flip), a **+2.1%** gain.
+   On val, the gain is +1.3%. *(Correction: an earlier draft reported
+   -5.8%, the same metric-mismatch artifact.)*
 
-3. **Zero-shot SAM is not competitive** -- IoU = 0.168 +/- 0.189 (vs SegFormer
-   0.719). Foundation models require in-domain fine-tuning for semantic tasks.
+**Take-away.** Neither ablation changes the ranking: SegFormer's individual
+prediction (IoU 0.714) beats the 3-model ensemble (IoU 0.671), and 3-way TTA
+is a small add-on (IoU 0.729) rather than a substitute for the model.
+
+Zero-shot SAM remains out of scope (see §7.5 and §13).
 
 Full analysis: [DETAILED_RESULTS.md](docs/DETAILED_RESULTS.md).
 
