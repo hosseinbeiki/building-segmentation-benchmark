@@ -16,6 +16,27 @@ of negative results.
 
 ---
 
+## Evaluation conventions
+
+> **Primary metric.** All holdout numbers use *per-tile* IoU (mean over
+> 10,368 tiles) unless explicitly marked *per-image* (aggregated tp/fp/fn
+> per source image, then mean over 72 images). Both are reported because
+> they answer different questions: per-tile reflects average tile-level
+> quality; per-image avoids double-counting the 64-px overlap between tiles.
+>
+> **Validation is not test.** Kitsap (val, 36 images) was used for
+> checkpoint selection (early stopping and best-checkpoint pick), so val
+> numbers are *upward-biased* — the reported checkpoint is the one that did
+> best on a 12-image subset of this val. **Holdout (Vienna + Tyrol-W, 72
+> images) is the true out-of-sample test**, and is the reference for every
+> headline claim below.
+>
+> **Ablations.** Sections 7.3 (bootstrap), 8.1 (ensemble), 8.2 (TTA) use
+> *per-image* IoU for internal consistency — every baseline is recomputed
+> with the same function, so deltas are directly comparable.
+
+---
+
 ## 1. Key Findings
 
 1. **SegFormer-B2 is the strongest model** on both val (Kitsap) and cross-city
@@ -33,12 +54,20 @@ of negative results.
    (0.655 vs 0.654 U-Net, but U-Net++ wins at 0.697), and **loses to U-Net on
    small buildings** (0.223 vs 0.248). More nuanced than "transformers are better".
 
-4. **Naive ensembling hurts** (IoU 0.594 vs 0.688 SegFormer alone, **-13.7%**).
-   When one model dominates, uniform averaging dilutes its confident predictions.
+4. **Uniform 3-model ensembling hurts** — holdout per-image IoU drops from
+   **0.714** (SegFormer alone) to **0.671** (uniform ensemble), a **−6.0%**
+   relative drop. When one model dominates, averaging dilutes its confident
+   predictions at the decision boundary. *(Correction: an earlier draft
+   reported −13.7%, an artifact of comparing ensemble per-image IoU against
+   a per-tile baseline.)*
 
-5. **3-way flip TTA hurts SegFormer** (IoU 0.630 vs 0.688, **-5.8%**). The
-   model was trained with flip augmentation, so it is already approximately
-   flip-invariant; TTA only adds boundary noise.
+5. **3-way flip TTA *helps* SegFormer** — holdout per-image IoU rises from
+   **0.714** (identity) to **0.729** (3-way flip average), a **+2.1%** gain.
+   On val (Kitsap), the gain is +1.3%. The model is approximately
+   flip-invariant from training augmentation, but averaging the three views
+   reduces boundary noise. *(Correction: an earlier draft incorrectly
+   reported −5.8% due to comparing TTA per-image IoU against a per-tile
+   baseline.)*
 
 6. **Failures are catastrophic, not partial.** Worst-case tiles typically have
    IoU around 0.02 (all-or-nothing misses), not 0.3-0.5. HD95 reflects this:
@@ -52,11 +81,13 @@ of negative results.
    Without fine-tuning, foundation models cannot perform semantic building
    segmentation. Fine-tuning is the natural next step (see §7.5 and `IDEAS.md`).
 
-9. **SegFormer is 10x more seed-stable than CNNs on holdout.** Holdout IoU
-   std: SegFormer 0.003 (0.37%), U-Net++ 0.018 (2.81%), U-Net 0.029 (4.79%).
-   Single-seed CNN-vs-CNN comparisons therefore carry ±3 pt uncertainty —
-   any such claim based on one seed is unreliable at the "which is better"
-   level. This is arguably as important as SegFormer's mean improvement.
+9. **SegFormer's seed stability is dramatically tighter than the CNNs'**
+   on holdout. Across 3 seeds, SegFormer's holdout IoU spans
+   **[0.719, 0.724]** (range 0.005); U-Net's spans **[0.581, 0.638]**
+   (range 0.057) — a 10× wider range. A single-seed CNN run carries up to
+   ±3 pt uncertainty on cross-city generalization, enough to flip a "better
+   than" conclusion. (Caveat: 3 seeds is a small sample; treat as
+   indicative rather than precise.)
 
 > Points 4 and 5 are *negative* results. We report them prominently.
 
@@ -189,14 +220,23 @@ Val = 5,184 tiles (36 Kitsap images). Holdout = ~10,368 tiles (72 images).
 | U-Net++ | 0.6138 | 0.7085 | 0.3431 | 116.44 | 0.8369 | 0.7058 |
 | **SegFormer-B2** | **0.7186** | **0.8044** | **0.3753** | **71.22** | **0.8407** | **0.8295** |
 
-### 7.3 Statistical significance (bootstrap, 1000 resamples, alpha=0.05)
+### 7.3 Statistical significance (paired bootstrap on holdout)
 
-| Comparison | Delta IoU | 95% CI | Significant? |
+Per-image IoU, 72 Vienna + Tyrol-W images, **paired** bootstrap (same
+resampling index vector for both models per iteration), 1000 resamples,
+α = 0.05.
+
+| Comparison | Δ IoU (holdout) | 95% CI | Significant? |
 |---|---|---|---|
-| SegFormer - U-Net | **+0.082** | [+0.034, +0.130] | **Yes** |
-| SegFormer - U-Net++ | **+0.070** | [+0.022, +0.114] | **Yes** |
+| SegFormer − U-Net | **+0.136** | [+0.111, +0.164] | **Yes** |
+| SegFormer − U-Net++ | **+0.129** | [+0.114, +0.145] | **Yes** |
 
-Both CIs exclude zero: SegFormer's advantage is statistically significant.
+Both CIs exclude zero by a wide margin. Since the sampling units are
+individual images (not tiles), the CI reflects *image-to-image* variability,
+which is the relevant source of noise for a cross-city claim. The
+non-paired variant (which ignores the matched-pairs structure) would give a
+slightly wider, more conservative CI; the paired variant is standard for
+comparing two models on the same inputs.
 
 > **Note on latency.** The ms/tile column reports pure forward-pass time
 > (batch=1, GPU). The results/metrics.csv values are end-to-end and include
