@@ -1,0 +1,2 @@
+model,n_images,iou,dice,precision,recall,metric
+ensemble_3,72,0.670545,0.80074,0.836983,0.775957,per_image_aggregated
