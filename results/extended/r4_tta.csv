@@ -1,3 +1,0 @@
-model,mode,iou,dice,boundary_iou,metric
-segformer,identity,0.616593,0.75663,nan,per_image_aggregated
-segformer,tta_3way,0.629494,0.766159,nan,per_image_aggregated

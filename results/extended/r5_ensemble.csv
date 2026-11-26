@@ -1,2 +1,0 @@
-model,n_images,iou,precision,recall
-ensemble_3,36,0.593591,0.832723,0.67192
