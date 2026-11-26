@@ -82,9 +82,12 @@ of negative results.
 7. **Cross-city holdout (Vienna + Tyrol-W) is *easier* than Kitsap val.**
    Counter-intuitive but reproducible; Kitsap happens to be a harder domain.
 
-8. **Zero-shot SAM is not competitive** (IoU 0.168 ± 0.189 vs SegFormer's 0.719 at seed=42; 0.721 ± 0.003 across 3 seeds).
-   Without fine-tuning, foundation models cannot perform semantic building
-   segmentation. Fine-tuning is the natural next step (see §7.5 and `IDEAS.md`).
+8. **Zero-shot SAM did not match trained models in this configuration.**
+   SAM ViT-B reaches IoU 0.168 ± 0.189 on 100 holdout tiles; on the *same
+   100 tiles*, SegFormer-B2 reaches 0.758 ± 0.212. The comparison is a
+   class-agnostic lower bound (AMG without prompts or classifier) rather
+   than a tuned SAM baseline. Fine-tuning is the natural next step
+   (see §7.5 and `IDEAS.md`).
 
 9. **SegFormer's seed stability is dramatically tighter than the CNNs'**
    on holdout. Across 3 seeds, SegFormer's holdout IoU spans
@@ -142,15 +145,19 @@ conclusion; see `docs/split.md` for full rationale.
 | 1 | **U-Net** (ResNet-34) | 24.4 | 93.2 | 31.3 | 193 | segmentation-models-pytorch 0.4.0 |
 | 2 | **U-Net++** (ResNet-34) | 26.1 | 99.5 | 73.7 | 457 | segmentation-models-pytorch 0.4.0 |
 | 3 | **SegFormer-B2** (MiT-B2) | 24.7 | 94.3 | 25.2 | 292 | segmentation-models-pytorch 0.4.0 |
-| 4 | **SAM ViT-B (zero-shot)** | 93.7 | 357.7 | 623.4 | 3072 | `segment-anything` 1.0 |
+| 4 | **SAM ViT-B (zero-shot)** | 93.7 | 357.6 | n/a† | 2767.7† | `segment-anything` 1.0 |
 
 Rows 1-3 use ImageNet-pretrained encoders. Row 4 (SAM) is frozen, zero-shot.
 
 > **SAM (row 4) is zero-shot, no fine-tuning.** Evaluated on 100 random
-> holdout tiles (seed=42) with \`SamAutomaticMaskGenerator\` + heuristic post-filtering
-> (area ∈ [200, 50000] px, aspect ratio ∈ [0.2, 5]). Result: IoU=0.168 ± 0.189,
-> far below trained models. See §7.5 for full analysis; foundation models clearly
-> require in-domain fine-tuning for this task. FLOPs and peak GPU memory measured at batch=1, 512x512 input on the same RTX 3060 Laptop used for training.
+> holdout tiles (seed=42) with `SamAutomaticMaskGenerator` + heuristic
+> post-filtering (area in [200, 50000] px, aspect ratio in [0.2, 5]).
+> Result: IoU = 0.168 ± 0.189 on those tiles; on the **same 100 tiles**,
+> SegFormer-B2 reaches 0.758 ± 0.212 (see §7.5). Numbers for row 4 are
+> measured by `src/measure_sam_and_compare.py` and stored in
+> `results/compute.json`. `†` FLOPs cannot be traced by `fvcore` for
+> SAM's attention ops; peak memory is the image encoder only
+> (1024x1024, single forward), not full AMG.
 
 > **FLOPs caveat.** `fvcore` does not count attention operations (`softmax`,
 > multiplicative gating), pooling, or several elementwise operators. This
@@ -306,7 +313,9 @@ the automatic mask generator with heuristic post-filtering (area in
 
 **Key observations:**
 
-1. **SAM is 4.3x worse than SegFormer** (0.168 vs 0.719 IoU) on the same
+1. **SAM is ~4.5x worse than SegFormer** on the same 100 tiles
+   (0.168 vs 0.758 IoU; SegFormer computed on the identical 100 tiles for
+   a fair comparison — see `results/extended/segformer_on_sam_100_tiles.json`)
    holdout set. This is a decisive negative result: zero-shot foundation
    models are **not competitive** for building extraction without in-domain
    adaptation.
@@ -316,9 +325,9 @@ the automatic mask generator with heuristic post-filtering (area in
    roads, cars, shadows, facades. It is a class-agnostic instance segmenter,
    not a semantic segmenter.
 
-3. **The gap is statistically decisive.** On 100 tiles, the 95% bootstrap
+3. **The gap is large and robust to sampling.** On 100 tiles, the 95% bootstrap
    CI for SAM's IoU is approximately **[0.131, 0.205]** -- the upper bound
-   is 3.5x below SegFormer's 0.719. Even SAM's best tile (0.47) is far
+   is 4.6x below SegFormer's 0.758 on the same tiles. Even SAM's best tile (0.47) is far
    below the mean of every trained model. Sampling variability cannot
    explain this gap.
 
@@ -479,6 +488,11 @@ All results on a single NVIDIA RTX 3060 Laptop (6 GB VRAM).
   the ViT-B checkpoint instead. Full fine-tuning (LoRA or decoder) is not
   attempted — this would be a separate project (see `IDEAS.md`). Zero-shot SAM
   reached 0.168 IoU (§7.5), confirming that in-domain training is necessary.
+  The reported IoU is a **class-agnostic lower bound**: AMG
+  produces masks for all objects (trees, cars, shadow edges) and our
+  post-filter keeps a heuristic building-like subset. A tuned baseline
+  (prompts from GT bounding boxes, or a lightweight classifier on
+  top) would raise the SAM number and is left as future work.
 - **Single-GPU, three seeds** -- all models trained with 3 seeds (42, 123, 2024) on a single RTX 3060. Section 7.4 reports full multi-seed statistics; Section 7 keeps seed=42 values for backward compatibility with R1-R7 analyses.
 - **Small in-sample test (R1)** — 5 images per city (Austin, Chicago).
   Indicative, not definitive.

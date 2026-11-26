@@ -1,4 +1,4 @@
-﻿# Technical Summary
+# Technical Summary
 
 A one-page overview of the benchmark. For full details, see `README.md` and
 `docs/DETAILED_RESULTS.md`.
@@ -19,7 +19,7 @@ per-city breakdowns, error taxonomy, and negative results.
 | U-Net (ResNet-34) | 0.614 ± 0.029 | 4.8% |
 | U-Net++ (ResNet-34) | 0.629 ± 0.018 | 2.8% |
 | **SegFormer-B2 (MiT-B2)** | **0.721 ± 0.003** | 0.4% |
-| SAM ViT-B (zero-shot) | 0.168 ± 0.189 (n=100 tiles) | — |
+| SAM ViT-B (zero-shot) | 0.168 ± 0.189 (n=100 tiles) | — (see §4 note) |
 
 SegFormer-B2's advantage over both CNNs is statistically significant under
 **paired bootstrap** on holdout (per-image IoU, N=72 images):
@@ -121,6 +121,7 @@ and ensemble alike, N=72 images.
 | U-Net | 24.4 M | 31.3 G | 193 MB |
 | U-Net++ | 26.1 M | 73.7 G | 457 MB |
 | SegFormer-B2 | 24.7 M | 25.2 G* | 292 MB |
+| SAM ViT-B (encoder only, 1024x1024) | 93.7 M | n/a | 2767.7 MB |
 
 U-Net++ uses 2.3× U-Net's FLOPs for +1.5 pt IoU — poor efficiency.
 *fvcore undercounts attention ops; the true SegFormer FLOPs are higher,
@@ -128,11 +129,15 @@ likely still below U-Net++ (see README §4).*
 
 ## What is limited or excluded
 
-- **SAM (zero-shot)**: included as a **negative result**. IoU = 0.168 ± 0.189
-  on 100 holdout tiles; 4.3× gap from SegFormer (0.719). The 95% bootstrap
-  CI [0.131, 0.205] confirms the gap is not explained by sampling variability.
-  The comparison is a lower bound (SAM is used class-agnostically, without
-  any prompt or classifier). Fine-tuning is future work (`IDEAS.md`).
+- **SAM (zero-shot)**: included as a **negative result** in this configuration.
+  IoU = 0.168 ± 0.189 on 100 holdout tiles; on the **same 100 tiles**,
+  SegFormer-B2 reaches 0.758 ± 0.212. The 95% bootstrap CI [0.131, 0.205]
+  for SAM is far below SegFormer's point estimate. **Caveat:** the SAM
+  number is a class-agnostic lower bound — `SamAutomaticMaskGenerator`
+  emits masks for trees, cars, and shadow edges; our heuristic post-filter
+  keeps a building-like subset without any prompt or classifier. A tuned
+  baseline (prompts from GT boxes, or a lightweight classifier on top)
+  would raise this number and is future work (`IDEAS.md`).
 - **Multi-seed scope**: all three trainable models got 3 seeds; see §7.4 in
   README. SegFormer's holdout range (0.005) is ~10× narrower than the
   CNNs' (0.018–0.057).
