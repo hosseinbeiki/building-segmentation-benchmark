@@ -1,155 +1,166 @@
-# Review Brief
+﻿# Technical Summary
 
-A one-page overview for external reviewers. Read this **before** diving into
-the full `README.md`.
+A one-page overview of the benchmark. For full details, see `README.md` and
+`docs/DETAILED_RESULTS.md`.
 
 ## TL;DR
 
-This is a **reproducible benchmark** of three segmentation architectures
-(U-Net, U-Net++, SegFormer-B2) for building extraction from aerial imagery.
-The key contribution is not "which model wins" — it is **rigor**: statistical
-significance testing, multi-seed validation, honest reporting of negative
-results, and a fine-grained error taxonomy.
+A reproducible benchmark of three trainable segmentation architectures
+(U-Net, U-Net++, SegFormer-B2) plus one zero-shot foundation model (SAM
+ViT-B) for building extraction from aerial imagery. Emphasis on rigor:
+paired bootstrap significance, multi-seed validation, per-size and
+per-city breakdowns, error taxonomy, and negative results.
 
-**Headline numbers** (Kitsap validation, 36 images, 5,184 tiles):
+**Headline numbers** — cross-city holdout (Vienna + Tyrol-W, 72 images,
+10,368 tiles, per-tile IoU, mean ± std across 3 seeds 42/123/2024):
 
-| Model | Val IoU (3 seeds) | Holdout IoU (3 seeds) |
+| Model | Holdout IoU | CV |
 |---|---|---|
-| U-Net (R34) | 0.623 ± 0.018 | 0.614 ± 0.029 |
-| U-Net++ (R34) | 0.617 ± 0.017 | 0.629 ± 0.018 |
-| **SegFormer-B2** | **0.685 ± 0.011** | **0.721 ± 0.003** |
-| SAM ViT-B (zero-shot) | — | 0.168 ± 0.189 (n=100 tiles) |
+| U-Net (ResNet-34) | 0.614 ± 0.029 | 4.8% |
+| U-Net++ (ResNet-34) | 0.629 ± 0.018 | 2.8% |
+| **SegFormer-B2 (MiT-B2)** | **0.721 ± 0.003** | 0.4% |
+| SAM ViT-B (zero-shot) | 0.168 ± 0.189 (n=100 tiles) | — |
 
-All values are mean ± std across 3 random seeds (42, 123, 2024), except SAM
-(which has no training). Seed=42 values for backward compatibility with the
-R1–R7 analyses: val IoU = 0.604 / 0.619 / 0.688; holdout = 0.622 / 0.614 / 0.719.
+SegFormer-B2's advantage over both CNNs is statistically significant under
+**paired bootstrap** on holdout (per-image IoU, N=72 images):
 
-Cross-city holdout (Vienna + Tyrol-W, 72 images, 10,368 tiles):
-
-| Model | IoU |
-|---|---|
-| U-Net | 0.622 |
-| U-Net++ | 0.614 |
-| **SegFormer-B2** | **0.721 ± 0.003** |
-
-SegFormer's advantage is **statistically significant** (bootstrap 95% CI
-excludes zero) and **seed-robust** (std < 1.6% of mean across 3 seeds).
+| Comparison | Δ IoU | 95% CI | Sig. |
+|---|---|---|---|
+| SegFormer − U-Net | +0.136 | [+0.111, +0.164] | Yes |
+| SegFormer − U-Net++ | +0.129 | [+0.114, +0.145] | Yes |
 
 ## Data and splits
 
 - Dataset: **Inria Aerial Image Labeling** (public, standard benchmark)
-- **Train** (71 images): austin + chicago
-- **Val** (36 images): kitsap (spatial out-of-sample)
-- **Test holdout** (72 images): vienna + tyrol-w (never seen during training)
+- **Train** (71 images): Austin + Chicago
+- **Val** (36 images): Kitsap — used for **model selection only**
+  (early stopping / best checkpoint). Val numbers are upward-biased and are
+  not the reference for the headline claims.
+- **Holdout** (72 images): Vienna + Tyrol-W — never seen during training or
+  validation. **This is the true out-of-sample test.**
 
-All splits documented with exact filenames in `docs/split.md` and
-`docs/splits/`. One training image (`austin4.tif`) was excluded after 3 failed
-download attempts (documented in `docs/split.md`).
+Exact filenames in `docs/split.md` and `docs/splits/`. One training image
+(`austin4.tif`) was excluded after 3 failed download attempts (see
+`docs/split.md`).
 
-## Novel / interesting findings
+## Metric conventions
 
-### 1. SegFormer's advantage is **size-dependent** (not uniform)
+Two IoU variants are used and always reported explicitly:
+
+- **Per-tile IoU** (mean over 10,368 tiles). Tile-level quality; matches the
+  numbers used by most recent Inria papers on the same splits. Used for
+  primary model comparison.
+- **Per-image IoU** (aggregate tp/fp/fn per source image, then mean over 72).
+  Avoids double-counting the 64-px tile overlap. Used for ablation studies
+  (TTA, ensemble, paired bootstrap) so that every baseline and every
+  variant is computed by the identical function.
+
+An earlier draft mixed the two in ablation comparisons, which produced
+spurious "TTA hurts −5.8%" and "ensemble hurts −13.7%" numbers. Both have
+been corrected (see "Corrected ablations" below); the paired-bootstrap CIs
+are computed on the same per-image scale.
+
+## Novel findings
+
+### 1. SegFormer's advantage is size-dependent (not uniform)
 
 | Size bin | U-Net | U-Net++ | SegFormer |
 |---|---|---|---|
-| Small (< 500 px2) | **0.248** | 0.189 | 0.223 |
-| Medium (500-5000) | 0.496 | 0.517 | **0.596** |
+| Small (< 500 px²) | 0.248 | 0.189 | 0.223 |
+| Medium (500–5000) | 0.496 | 0.517 | **0.596** |
 | Large (> 5000) | 0.654 | **0.697** | 0.655 |
 
-- SegFormer dominates on **medium** buildings (+10 pts over U-Net).
-- On **large** buildings, U-Net++ actually beats SegFormer.
-- On **small** buildings, all models fail — U-Net is least bad.
-- **More nuanced than "transformers are better".**
+SegFormer dominates on medium buildings (+10 pts over U-Net), ties on large,
+and loses on small buildings to U-Net. The picture is more nuanced than
+"transformers are better".
 
-### 2. Negative results reported honestly
-
-- **Uniform ensemble of 3 models HURTS**: IoU drops **-13.7%**
-  (0.688 → 0.594). When one model dominates, uniform averaging dilutes
-  its confident predictions.
-- **3-way flip TTA HURTS SegFormer**: **-5.8%** IoU. The model is already
-  approximately flip-invariant due to training augmentation.
-- These are reported prominently, not buried. **Most ML benchmarks only
-  report positive results.**
-
-### 3. Different failure modes between families
+### 2. Different failure modes between families
 
 Error taxonomy over 3,695 tiles with GT buildings:
 
 | Category | U-Net | U-Net++ | SegFormer |
 |---|---|---|---|
-| Well segmented (IoU >= 0.7) | 19% | 19% | **33%** |
+| Well segmented (IoU ≥ 0.7) | 19% | 19% | **33%** |
 | FN-dominant | 55% | 58% | **33%** |
 | Boundary error | 7% | 7% | **16%** |
 | FP-dominant | 8% | 7% | 8% |
 
-SegFormer almost **halves** FN-dominant failures (finds more buildings) but
-**doubles** boundary errors. The trade-off is well-characterized.
+SegFormer almost halves FN-dominant failures (finds more buildings) but
+doubles boundary errors — consistent with a coarser final-resolution head.
 
-### 4. SegFormer is 10x more seed-stable than CNNs
+### 3. SegFormer's seed stability is much tighter than the CNNs' on holdout
 
-Holdout IoU std across 3 seeds: **SegFormer 0.003**, U-Net++ 0.018, U-Net 0.029.
-That is, a **single-seed CNN run** can be off by ±3 pt on cross-city
-generalization — enough to flip a "better than" conclusion. This is a
-methodological finding, not a footnote: any CNN comparison based on one seed
-is unreliable at the "which is better" level. SegFormer's stability is
-arguably as important as its mean improvement.
+Across 3 seeds, SegFormer's holdout IoU spans **[0.719, 0.724]** (range
+0.005); U-Net's spans **[0.581, 0.638]** (range 0.057) — a 10× wider range.
+A single-seed CNN run carries up to ±3 pt uncertainty on cross-city
+generalization. *(Caveat: 3 seeds is a small sample; treat as indicative,
+not precise.)*
 
-### 5. Compute efficiency is non-trivial
+### 4. Corrected ablations (metric-consistent)
 
-| Model | Params | FLOPs | Peak GPU Mem |
+Both ablations are on SegFormer-B2 with **per-image IoU** for identity, TTA
+and ensemble alike, N=72 images.
+
+| Configuration | Holdout IoU | Δ vs identity |
+|---|---|---|
+| SegFormer alone (identity) | **0.714** | — |
+| SegFormer + 3-way flip TTA | **0.729** | **+2.1%** |
+| Uniform ensemble (U-Net + U-Net++ + SegFormer) | 0.671 | **−6.0%** |
+
+- 3-way flip TTA *helps* mildly (+2.1%); the earlier "−5.8%" figure was an
+  artifact of comparing TTA per-image IoU against a per-tile baseline.
+- Uniform 3-model ensembling hurts mildly (−6.0%); the earlier "−13.7%"
+  figure was the same artifact.
+- Neither ablation changes the ranking: SegFormer alone (0.714) beats the
+  3-model ensemble (0.671); TTA is a small add-on, not a substitute.
+
+### 5. Compute efficiency
+
+| Model | Params | FLOPs (fvcore) | Peak GPU Mem |
 |---|---|---|---|
 | U-Net | 24.4 M | 31.3 G | 193 MB |
 | U-Net++ | 26.1 M | 73.7 G | 457 MB |
 | SegFormer-B2 | 24.7 M | 25.2 G* | 292 MB |
 
-U-Net++ uses **2.3x** U-Net's FLOPs for **+1.5 pt** IoU. SegFormer is cheapest
-per IoU point. *(fvcore underestimates SegFormer due to attention; caveat in
-README §4.)*
+U-Net++ uses 2.3× U-Net's FLOPs for +1.5 pt IoU — poor efficiency.
+*fvcore undercounts attention ops; the true SegFormer FLOPs are higher,
+likely still below U-Net++ (see README §4).*
 
 ## What is limited or excluded
 
-- **SAM (zero-shot)**: included as a **negative result**. SAM ViT-B
-  zero-shot reached **IoU = 0.168 ± 0.189** on 100 holdout tiles — a 4.3×
-  gap from SegFormer (0.719). The 95% CI [0.131, 0.205] confirms SAM
-  cannot match trained models without in-domain fine-tuning (see README
-  §7.5). Fine-tuning (LoRA or decoder) is future work in `IDEAS.md`.
+- **SAM (zero-shot)**: included as a **negative result**. IoU = 0.168 ± 0.189
+  on 100 holdout tiles; 4.3× gap from SegFormer (0.719). The 95% bootstrap
+  CI [0.131, 0.205] confirms the gap is not explained by sampling variability.
+  The comparison is a lower bound (SAM is used class-agnostically, without
+  any prompt or classifier). Fine-tuning is future work (`IDEAS.md`).
+- **Multi-seed scope**: all three trainable models got 3 seeds; see §7.4 in
+  README. SegFormer's holdout range (0.005) is ~10× narrower than the
+  CNNs' (0.018–0.057).
 - **WHU Building cross-dataset test**: not evaluated (bandwidth).
-- **Multi-seed**: all three models were retrained with 3 seeds
-  (42, 123, 2024); see README Section 7.5. SegFormer's holdout std (0.003)
-  is 10x tighter than the CNNs' (0.018-0.029).
-- **No hyperparameter search**: intentional — protocol-controlled comparison,
-  not SOTA chase.
+- **No hyperparameter search**: intentional — protocol-controlled
+  comparison, not SOTA chasing. LR is set per architecture at standard
+  values; a small independent LR sweep per model would strengthen the
+  claim that "SegFormer's advantage is architectural, not tuning luck".
+- **SAM compute numbers (93.7M, 357.7 MB)**: from the official ViT-B
+  checkpoint; not measured through the same fvcore/memory harness as the
+  other three models.
 
 ## Reproducibility
 
 - **68 pytest tests**, all passing.
 - **`run.ps1` / `run.sh`** wrappers for setup / train / eval / viz.
-- **`python -m src.train --dry-run`** trains a 2-epoch model on synthetic data
-  (no download needed) as a smoke test.
-- **Pinned `requirements.txt`** (torch 2.5.1+cu121, smp 0.4.0, timm 0.9.7,
-  transformers 4.44.2).
+- **`python -m src.train --dry-run`**: 2-epoch smoke test on synthetic data
+  (no dataset download required).
+- **Pinned `requirements.txt`** — torch 2.5.1+cu121, smp 0.4.0, timm 0.9.7,
+  transformers 4.44.2.
 - **All metrics JSONs** in `results/` are regenerable from checkpoints.
-
-## Questions for the reviewer
-
-1. Is the multi-seed result (std < 1.6% of mean) strong enough to claim
-   "seed-robust advantage", or should we add more seeds?
-2. The cross-city holdout (vienna + tyrol-w) is **easier** than the val set
-   (kitsap). Is this a problem, or an interesting finding worth highlighting?
-3. SAM zero-shot gave 0.168 IoU. Is that sufficient as a "foundation model
-   negative result", or should we invest ~1 day trying LoRA fine-tuning?
-4. The negative results (ensemble/TTA hurt) — should they be featured more
-   prominently in the abstract, or are they better as "Discussion" material?
-5. "SegFormer loses on small buildings" — is this a fair limitation to
-   highlight, or does it reflect threshold choice (0.5) more than architecture?
-6. U-Net's seed variance on holdout is 0.029 (4.8%). Is 3 seeds sufficient
-   to claim "mean" IoU for CNNs, or should we run 5?
 
 ## Where to look
 
-- Full documentation: `README.md` (~19 KB, 15 sections)
-- Split details: `docs/split.md`
+- Full README: `README.md` (~19 KB, 15 sections)
+- Detailed extended results (R1–R7, A4): `docs/DETAILED_RESULTS.md`
+- Split details: `docs/split.md` + `docs/splits/`
 - Figures: `docs/figures/` (8 PNGs)
-- Code: `src/` (12 modules, ~2,500 lines)
+- Code: `src/` (14 modules)
 - Results: `results/` (metrics.csv, extended/*.json)
 - Tests: `tests/` (68 tests)
