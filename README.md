@@ -516,14 +516,83 @@ All results on a single NVIDIA RTX 3060 Laptop (6 GB VRAM).
 
 ## 14. Citation
 
-    @misc{inria_aerial,
-      title  = {Inria Aerial Image Labeling Dataset},
-      author = {Maggiori, Emmanuel and others},
-      year   = {2017},
-      url    = {https://project.inria.fr/aerialimagelabeling/}
-    }
+If you use this benchmark, please cite the dataset, the model architectures,
+and the libraries:
 
-Please also cite segmentation-models-pytorch, transformers, and timm.
+### Dataset
+
+```bibtex
+@misc{inria_aerial,
+  title  = {Inria Aerial Image Labeling Dataset},
+  author = {Maggiori, Emmanuel and others},
+  year   = {2017},
+  url    = {https://project.inria.fr/aerialimagelabeling/}
+}
+
+### Model architectures
+
+@inproceedings{ronneberger2015unet,
+  title     = {U-Net: Convolutional Networks for Biomedical Image Segmentation},
+  author    = {Ronneberger, Olaf and Fischer, Philipp and Brox, Thomas},
+  booktitle = {International Conference on Medical Image Computing and
+               Computer-Assisted Intervention (MICCAI)},
+  year      = {2015}
+}
+
+@inproceedings{zhou2018unetpp,
+  title     = {UNet++: A Nested U-Net Architecture for Medical Image Segmentation},
+  author    = {Zhou, Zongwei and Siddiquee, Md Mahfuzur Rahman and Tajbakhsh, Nima
+               and Liang, Jianming},
+  booktitle = {Deep Learning in Medical Image Analysis and Multimodal Learning
+               for Clinical Decision Support (DLMIA)},
+  year      = {2018}
+}
+
+@inproceedings{xie2021segformer,
+  title     = {SegFormer: Simple and Efficient Design for Semantic Segmentation
+               with Transformers},
+  author    = {Xie, Enze and Wang, Wenhai and Yu, Zhiding and Anandkumar, Anima
+               and Alvarez, Jose M. and Luo, Ping},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2021}
+}
+
+@inproceedings{kirillov2023sam,
+  title     = {Segment Anything},
+  author    = {Kirillov, Alexander and Mintun, Eric and Ravi, Nikhila and Mao,
+               Hanzi and Rolland, Chloe and Gustafson, Laura and Xiao, Tete and
+               Whitehead, Spencer and Berg, Alexander C. and Lo, Wan-Yen and
+               Doll{\'a}r, Piotr and Girshick, Ross},
+  booktitle = {IEEE/CVF International Conference on Computer Vision (ICCV)},
+  year      = {2023}
+}
+
+### Libraries
+
+
+@misc{smp_lib,
+  title  = {Segmentation Models PyTorch},
+  author = {Iakubovskii, Pavel},
+  year   = {2019},
+  url    = {https://github.com/qubvel/segmentation_models.pytorch}
+}
+
+@inproceedings{paszke2019pytorch,
+  title     = {PyTorch: An Imperative Style, High-Performance Deep Learning Library},
+  author    = {Paszke, Adam and Gross, Sam and Massa, Francisco and Lerer, Adam
+               and Bradbury, James and Chanan, Gregory and Killeen, Trevor and
+               Lin, Zeming and Gimelshein, Natalia and Antiga, Luca and others},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2019}
+}
+
+@misc{timm_lib,
+  title  = {PyTorch Image Models (timm)},
+  author = {Wightman, Ross},
+  year   = {2019},
+  url    = {https://github.com/huggingface/pytorch-image-models}
+}
+```
 
 ---
 
