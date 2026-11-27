@@ -1,4 +1,4 @@
-﻿# Data Split Documentation
+# Data Split Documentation
 
 Exact image lists for all three splits are machine-readable in this directory:
 `train.txt`, `val.txt`, `test_holdout.txt` (plain text, one filename per line),
@@ -52,7 +52,7 @@ The official Inria test set (bellingham, blagoevgrad, innsbruck, sfo, tyrol-e)
 has no public ground truth -- it is held for the competition leaderboard.
 
 To provide a genuine out-of-distribution test that anyone can reproduce, we
-instead used two training cities' siblings -- cities that appear in the official
+instead used two cities from the official Inria `train/` folder that we
 Inria train/ folder but that we reserved from training:
 
 - **vienna** (36 images + GT)

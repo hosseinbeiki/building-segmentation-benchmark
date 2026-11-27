@@ -74,7 +74,7 @@ of negative results.
    reported −5.8% due to comparing TTA per-image IoU against a per-tile
    baseline.)*
 
-6. **Failures are catastrophic, not partial.** Worst-case tiles typically have
+6. **Failures tend to be all-or-nothing, not partial.** Worst-case tiles typically have
    IoU around 0.02 (all-or-nothing misses), not 0.3-0.5. HD95 reflects this:
    SegFormer's HD95 (72.8 px) is **41% lower** than U-Net's (122.7 px), a larger
    gap than the 14% IoU gap. HD95 amplifies tail-risk differences between models.
@@ -316,7 +316,7 @@ the automatic mask generator with heuristic post-filtering (area in
 1. **SAM is ~4.5x worse than SegFormer** on the same 100 tiles
    (0.168 vs 0.758 IoU; SegFormer computed on the identical 100 tiles for
    a fair comparison — see `results/extended/segformer_on_sam_100_tiles.json`)
-   holdout set. This is a decisive negative result: zero-shot foundation
+   holdout set. This is a clear negative result in this configuration: zero-shot foundation
    models are **not competitive** for building extraction without in-domain
    adaptation.
 
@@ -392,7 +392,7 @@ Three recurring failure modes across all three models:
 - **False positives on small vehicles** (cars, trucks on roads).
 - **False negatives on adjacent buildings** (rowhouses sharing walls; the model detects one and misses the other).
 
-Failures are **catastrophic, not partial**: worst-case tiles typically have IoU ~ 0.02 (all-or-nothing misses). When the model misses a building, it misses the entire building.
+Failures are **all-or-nothing, not partial**: worst-case tiles typically have IoU ~ 0.02 (complete misses). When the model misses a building, it misses the entire building.
 
 SegFormer's worst-5 tiles on Kitsap validation:
 
