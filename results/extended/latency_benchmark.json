@@ -1,0 +1,47 @@
+[
+  {
+    "model": "unet",
+    "checkpoint": "checkpoints/unet/best.pt",
+    "batch": 1,
+    "tile_size": 512,
+    "amp": false,
+    "n_warmup": 10,
+    "n_iters": 50,
+    "mean_ms": 14.645,
+    "median_ms": 14.159,
+    "std_ms": 0.908,
+    "p95_ms": 16.488,
+    "min_ms": 14.007,
+    "max_ms": 16.541
+  },
+  {
+    "model": "unetpp",
+    "checkpoint": "checkpoints/unetpp/best.pt",
+    "batch": 1,
+    "tile_size": 512,
+    "amp": false,
+    "n_warmup": 10,
+    "n_iters": 50,
+    "mean_ms": 36.741,
+    "median_ms": 36.726,
+    "std_ms": 0.503,
+    "p95_ms": 37.439,
+    "min_ms": 34.596,
+    "max_ms": 38.039
+  },
+  {
+    "model": "segformer",
+    "checkpoint": "checkpoints/segformer/best.pt",
+    "batch": 1,
+    "tile_size": 512,
+    "amp": false,
+    "n_warmup": 10,
+    "n_iters": 50,
+    "mean_ms": 31.911,
+    "median_ms": 31.687,
+    "std_ms": 1.031,
+    "p95_ms": 34.126,
+    "min_ms": 30.233,
+    "max_ms": 34.364
+  }
+]

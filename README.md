@@ -206,7 +206,8 @@ Hardware: single RTX 3060 Laptop (6 GB).
 - **HD95** — 95th percentile of bidirectional boundary distances (px).
   Convention: both empty = 0; one empty = tile diagonal (724 px).
 - **Precision / Recall**
-- **Inference latency** — ms per 512x512 tile, batch 1 (forward-only)
+- **Inference latency** — pure forward-pass, median over 50 timed runs
+  (batch 1, 512×512, AMP off), see `src/benchmark_latency.py`
 - **Model size** — MB of FP32 weights
 
 Conventions: both-empty tiles count as IoU=1.0 (torchmetrics-compatible).
@@ -220,9 +221,18 @@ Val = 5,184 tiles (36 Kitsap images). Holdout = ~10,368 tiles (72 images).
 
 | Model | IoU | Dice | Boundary IoU | HD95 (px) | Precision | Recall | ms/tile |
 |---|---|---|---|---|---|---|---|
-| U-Net | 0.6043 | 0.6947 | 0.4011 | 122.66 | 0.8297 | 0.6823 | 37.85 |
-| U-Net++ | 0.6191 | 0.7108 | 0.4036 | 114.70 | 0.8522 | 0.6878 | 38.81 |
-| **SegFormer-B2** | **0.6878** | **0.7774** | **0.4208** | **72.81** | 0.8515 | **0.7713** | 38.70 |
+| U-Net | 0.6043 | 0.6947 | 0.4011 | 122.66 | 0.8297 | 0.6823 | **14.16** |
+| U-Net++ | 0.6191 | 0.7108 | 0.4036 | 114.70 | 0.8522 | 0.6878 | **36.73** |
+| **SegFormer-B2** | **0.6878** | **0.7774** | **0.4208** | **72.81** | 0.8515 | **0.7713** | **31.69** |
+
+> **Latency** is pure forward-pass (batch=1, 512×512, AMP off,
+> 10 warmup + 50 timed iterations, `torch.cuda.synchronize()` per iter,
+> median reported) measured by `python -m src.benchmark_latency`.
+> Full distribution (mean/std/p95/min/max) in
+> `results/extended/latency_benchmark.json`. These are compute-only
+> numbers; `results/metrics.csv` includes HD95 overhead per tile and
+> is therefore higher (~25-30 ms for U-Net, ~14-17 ms for U-Net++,
+> ~14-19 ms for SegFormer).
 
 ### 7.2 Cross-city Holdout (Vienna + Tyrol-W, ~10,368 tiles)
 
