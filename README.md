@@ -472,17 +472,23 @@ All results on a single NVIDIA RTX 3060 Laptop (6 GB VRAM).
     |-- docs/figures/          # README figures
     |-- configs/               # YAML per model
     |-- src/
-    |   |-- config.py          # YAML + .env loader
-    |   |-- data.py            # dataset, tiling, dataloader
-    |   |-- prepare_tiles.py   # pre-tile raw .tif -> 512 PNG
-    |   |-- models.py          # model factory
-    |   |-- losses.py          # BCE + Dice
-    |   |-- metrics.py         # IoU / Dice / BoundaryIoU / P / R
-    |   |-- train.py           # training loop (resume-safe)
-    |   |-- evaluate.py        # checkpoint evaluation
-    |   |-- visualize.py       # comparison + overlay figures
-    |   |-- extended_eval.py   # R1-R7
-    |   `-- make_figures.py    # README figure generation
+    |   |-- config.py                    # YAML + .env loader
+    |   |-- data.py                      # dataset, tiling, dataloader
+    |   |-- prepare_tiles.py             # pre-tile raw .tif -> 512 PNG
+    |   |-- models.py                    # model factory
+    |   |-- losses.py                    # BCE + Dice
+    |   |-- metrics.py                   # IoU / Dice / BoundaryIoU / P / R / HD95
+    |   |-- train.py                     # training loop (resume-safe)
+    |   |-- evaluate.py                  # checkpoint evaluation
+    |   |-- visualize.py                 # comparison + overlay figures
+    |   |-- extended_eval.py             # R1-R7 extended analyses
+    |   |-- error_analysis.py            # A4 error taxonomy
+    |   |-- make_figures.py              # README figures
+    |   |-- measure_flops.py             # FLOPs + peak memory (A2)
+    |   |-- measure_sam_and_compare.py   # SAM stats + same-tile comparison
+    |   |-- sam_zeroshot.py              # SAM ViT-B zero-shot eval
+    |   |-- benchmark_latency.py         # forward-pass latency benchmark
+    |   `-- eval_cnn_multiseed.py        # multi-seed eval helper
     |-- tests/                 # 68 pytest tests
     |-- results/               # tracked: metrics.csv, metrics.json, extended/
     |-- data/                  # gitignored
