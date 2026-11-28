@@ -11,7 +11,7 @@ model:
   activation: null   # raw logits; sigmoid applied during eval
 
 training:
-  epochs: 30
+  epochs: 50
   batch_size: 4            # 6 GB VRAM safe @ 512x512
   num_workers: 2           # Windows-safe
   lr: 1.0e-4

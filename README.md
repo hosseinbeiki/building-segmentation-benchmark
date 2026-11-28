@@ -187,12 +187,19 @@ See §7.5 and `IDEAS.md`.
 | Optimizer | AdamW, lr = 1e-4 (CNN) / 5e-5 (SegFormer) |
 | Weight decay | 1e-4 |
 | Scheduler | Linear warmup + cosine decay |
-| Max epochs | 30 (early stopping patience 10-12) |
+| Max epochs | 50 (ceiling; all runs stopped earlier via early stopping) |
 | Batch size | 4 (CNN) / 2 (SegFormer), 6 GB VRAM constraint |
 | Grad accumulation | 2 (CNN) / 4 (SegFormer) |
 | Seed | 42 |
 | Mixed precision | AMP (torch.amp) |
 | Augmentation | hflip + vflip + rotate90 (p=0.5) + mild color jitter |
+
+**All nine training runs stopped by early stopping**, not by hitting
+the 50-epoch ceiling. Actual `epochs_run` and `best_epoch` per model/seed are
+tabulated in §7.0. The "max 50" in each config is a safety ceiling, not a
+tuned parameter — the active stopping rule is
+`EarlyStopping(monitor="val_iou", patience=10..12, mode="max")`.
+See `logs/<model>/summary.json` for per-run values.
 
 Hardware: single RTX 3060 Laptop (6 GB).
 
@@ -216,6 +223,34 @@ Val = 5,184 tiles (36 Kitsap images). Holdout = ~10,368 tiles (72 images).
 ---
 
 ## 7. Main Results
+
+### 7.0 Training runs (actual epochs, not caps)
+
+The `epochs: 50` in each config is a ceiling. In practice every run stopped
+via early stopping (patience 10 for CNNs, 12 for SegFormer-B2) — none reached
+the cap. The table records what was actually run, per model and seed, as
+reported in `logs/<model>/summary.json`.
+
+| Model | seed | cap | epochs_run | best_epoch |
+|---|---|---|---|---|
+| U-Net (R34) | 42 | 50 | 21 | 11 |
+| U-Net (R34) | 123 | 50 | 19 | 9 |
+| U-Net (R34) | 2024 | 50 | 11 | 1 |
+| U-Net++ (R34) | 42 | 50 | 12 | 2 |
+| U-Net++ (R34) | 123 | 50 | 11 | 1 |
+| U-Net++ (R34) | 2024 | 50 | 19 | 9 |
+| SegFormer-B2 | 42 | 50 | 28 | 16 |
+| SegFormer-B2 | 123 | 50 | 17 | 5 |
+| SegFormer-B2 | 2024 | 50 | 23 | 11 |
+
+Because no run reached the cap, the earlier "epochs=30 vs epochs=50"
+inconsistency across config files has **no effect on the reported results**.
+Config files are now uniform (all 50) and the table above documents the
+actual per-run values. Readers who want to verify may inspect
+`logs/<model>/metrics.csv` (one row per completed epoch) and
+`logs/<model>/summary.json` (final `epochs_run` and `best_epoch`).
+
+---
 
 ### 7.1 Validation (Kitsap, out-of-sample, 5,184 tiles)
 

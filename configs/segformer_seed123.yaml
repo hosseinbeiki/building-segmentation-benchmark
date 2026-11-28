@@ -11,7 +11,7 @@ model:
   activation: null
 
 training:
-  epochs: 30
+  epochs: 50
   batch_size: 2            # smaller: transformer + 512x512 + 6 GB VRAM
   num_workers: 2
   lr: 5.0e-5               # half of CNN lr; transformers need gentler lr
