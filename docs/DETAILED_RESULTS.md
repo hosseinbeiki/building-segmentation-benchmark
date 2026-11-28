@@ -58,29 +58,48 @@ We keep 0.50 for all comparisons.
 
 ![Size-stratified IoU](figures/r7_size_stratified.png)
 
-### 1.4 Ensemble (R5) — negative result
+### 1.4 Ensemble (R5)
 
-| Model | IoU | Precision | Recall |
-|---|---|---|---|
-| SegFormer (alone) | **0.6878** | 0.8515 | 0.7713 |
-| Uniform ensemble (3) | 0.5936 | 0.8327 | 0.6719 |
+**Per-image IoU on the cross-city holdout (Vienna + Tyrol-W, 72 images,
+N = 72).** All numbers are computed by the same per-image aggregation
+function (`tp/fp/fn` summed per source image, then averaged).
 
-Uniform ensembling drops IoU by 13.7%. When one model dominates, its confident
-predictions are diluted by weaker CNNs at the decision boundary. Weighted
-ensembling might help but is out of scope.
-
-### 1.5 Test-time augmentation (R4) — negative result
-
-| Mode | IoU | Dice |
+| Configuration | Holdout IoU | Δ vs identity |
 |---|---|---|
-| Identity | **0.6878** | 0.7774 |
-| 3-way flip TTA | 0.6295 | 0.7662 |
+| SegFormer alone (identity) | **0.7137** | — |
+| Uniform 3-model ensemble (U-Net + U-Net++ + SegFormer) | 0.6705 | **−6.0%** |
 
--5.8% IoU. Flip augmentation during training already makes the model
-approximately flip-invariant; TTA only adds boundary noise.
+Uniform ensembling reduces IoU by 6.0% (relative). When one model dominates,
+averaging its confident probability map with weaker CNN probability maps
+shifts borderline pixels below the 0.5 threshold — mostly in favour of the
+weaker members. A weighted ensemble (e.g. 0.8·SegFormer + 0.1·U-Net + 0.1·
+U-Net++) is a natural follow-up and is recorded in `IDEAS.md`; uniform
+ensembling is reported because it is the parameter-free baseline.
 
----
+Source: `results/extended/r5_ensemble_holdout.csv` (per-image).
+Earlier notes that quoted −13.7% were an artifact of comparing the ensemble's
+per-image IoU against a per-tile baseline; both sides are now on per-image.
 
+
+### 1.5 Test-time augmentation (R4)
+
+**Per-image IoU on the cross-city holdout (Vienna + Tyrol-W, 72 images,
+N = 72).** Identity and TTA use the same aggregation function, so the
+delta is directly interpretable.
+
+| Mode | Holdout IoU | Δ vs identity |
+|---|---|---|
+| Identity | 0.7137 | — |
+| 3-way flip TTA (identity + h-flip + v-flip, averaged) | **0.7285** | **+2.1%** |
+
+Averaging the three flip views **improves** IoU by 2.1% (relative), a small
+but consistent gain. The model was trained with flip augmentation, so the
+three predictions are highly correlated; nonetheless, averaging reduces
+flip-induced boundary jitter. On Kitsap val the same setup gives +1.3%.
+
+Source: `results/extended/r4_tta_holdout.csv` (per-image).
+Earlier notes that quoted −5.8% were an artifact of comparing TTA per-image
+IoU against a per-tile baseline; both sides are now on per-image.
 
 ---
 
