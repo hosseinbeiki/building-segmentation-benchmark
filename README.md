@@ -97,7 +97,8 @@ of negative results.
    than" conclusion. (Caveat: 3 seeds is a small sample; treat as
    indicative rather than precise.)
 
-> Points 4 and 5 are *negative* results. We report them prominently.
+> Point 4 (ensembling) is a negative result; Point 5 (TTA) is a positive one.
+> Both are reported with the same prominence.
 
 ---
 
@@ -252,7 +253,7 @@ actual per-run values. Readers who want to verify may inspect
 
 ---
 
-### 7.1 Validation (Kitsap, out-of-sample, 5,184 tiles)
+### 7.1 Validation (Kitsap — used for model selection, 5,184 tiles)
 
 | Model | IoU | Dice | Boundary IoU | HD95 (px) | Precision | Recall | ms/tile |
 |---|---|---|---|---|---|---|---|
@@ -295,10 +296,6 @@ non-paired variant (which ignores the matched-pairs structure) would give a
 slightly wider, more conservative CI; the paired variant is standard for
 comparing two models on the same inputs.
 
-> **Note on latency.** The ms/tile column reports pure forward-pass time
-> (batch=1, GPU). The results/metrics.csv values are end-to-end and include
-> HD95 computation overhead (~10-15 ms/tile), so they are higher there.
-
 ---
 
 ### 7.4 Multi-seed validation
@@ -339,31 +336,31 @@ keeping data, hyperparameters, and the validation subset fixed.
    seed=123: val ≈ holdout (0.639 vs 0.638); seed=2024: val > holdout
    (0.625 vs 0.581). Kitsap val is a noisy proxy at the single-seed level.
 
-
 ---
 
-### 7.5 Zero-shot SAM (negative result)
+### 7.5 Zero-shot SAM
 
 To complete the intended 3-way comparison (CNN vs Transformer vs Foundation
 Model), we evaluated **SAM ViT-B** (93.7M params) in **zero-shot mode** on
-**100 random holdout tiles** (seed=42). No fine-tuning, no prompts -- just
+**100 random holdout tiles** (seed=42). No fine-tuning, no prompts — just
 the automatic mask generator with heuristic post-filtering (area in
 [200, 50000] px, aspect ratio in [0.2, 5]).
 
-| Model | IoU | Dice | Boundary IoU | HD95 (px) |
+SegFormer-B2 was **re-evaluated on the identical 100 tiles** so that the
+two IoU numbers are directly comparable. U-Net and U-Net++ are omitted
+from this table for brevity; their full-holdout numbers appear in §7.1.
+
+| Model | IoU (same 100 tiles) | Dice | Boundary IoU | HD95 (px) |
 |---|---|---|---|---|
-| **SAM ViT-B (zero-shot)** | **0.168 +/- 0.189** | 0.249 | 0.086 | 317.5 |
-| U-Net (trained, seed=42) | 0.622 | -- | -- | 118.79 |
-| SegFormer-B2 (trained, seed=42) | **0.719** | -- | -- | 71.22 |
+| **SAM ViT-B (zero-shot)** | **0.168 ± 0.189** | 0.249 | 0.086 | 317.5 |
+| SegFormer-B2 (trained, seed=42, same 100 tiles) | **0.758 ± 0.212** | — | — | — |
 
 **Key observations:**
 
 1. **SAM is ~4.5x worse than SegFormer** on the same 100 tiles
-   (0.168 vs 0.758 IoU; SegFormer computed on the identical 100 tiles for
-   a fair comparison — see `results/extended/segformer_on_sam_100_tiles.json`)
-   holdout set. This is a clear negative result in this configuration: zero-shot foundation
-   models are **not competitive** for building extraction without in-domain
-   adaptation.
+   (0.168 vs 0.758 IoU). This is a clear negative result in this
+   configuration: zero-shot foundation models are **not competitive** for
+   building extraction without in-domain adaptation.
 
 2. **Extreme per-tile instability** (std=0.189, larger than the mean of 0.168):
    some tiles reach IoU 0.47, others exactly 0.00. SAM segments *everything* -- trees,
@@ -548,8 +545,12 @@ All results on a single NVIDIA RTX 3060 Laptop (6 GB VRAM).
 - **Small in-sample test (R1)** — 5 images per city (Austin, Chicago).
   Indicative, not definitive.
 - **No multi-dataset comparison** — WHU Building (in `IDEAS.md`) not evaluated.
-- **No hyperparameter search** — same hyperparameters across models, intentional
-  (protocol-controlled comparison).
+- **No hyperparameter search** — same training hyperparameters across models,
+  with **one deliberate exception**: learning rate (1e-4 for CNNs, 5e-5 for
+  SegFormer; see §5). The LR difference is a standard transformer stability
+  requirement, not a per-model tune. Everything else (loss, optimizer, batch,
+  augmentation, early stopping) is identical. This is intentional: a
+  protocol-controlled comparison, not a SOTA chase.
 - **Boundary IoU** — max/erosion approximation with 5-pixel kernel
   (torchmetrics-compatible). Finer metrics (trimap) not implemented.
 
@@ -610,7 +611,6 @@ and the libraries:
 
 ### Libraries
 
-
 @misc{smp_lib,
   title  = {Segmentation Models PyTorch},
   author = {Iakubovskii, Pavel},
@@ -640,6 +640,4 @@ and the libraries:
 ## 15. License
 
 MIT — see [LICENSE](LICENSE).
-
-
 
