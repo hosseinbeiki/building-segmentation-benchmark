@@ -72,7 +72,10 @@ def _val_loader(cfg, samples=None, split="val"):
     """
     from torch.utils.data import DataLoader
     if split == "holdout":
-        root_ho = repo_root() / "data" / "raw" / "inria" / "test_holdout"
+        data_root = Path(cfg["data"]["root"])
+        if not data_root.is_absolute():
+            data_root = repo_root() / data_root
+        root_ho = data_root / "test_holdout"
         imgs = sorted((root_ho / "images").glob("*.tif"))
         gts = {p.name: p for p in (root_ho / "gt").glob("*.tif")}
         samples = []

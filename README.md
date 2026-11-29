@@ -458,51 +458,107 @@ Full table and per-tile analysis in [DETAILED_RESULTS.md §2](docs/DETAILED_RESU
 
 ---
 
-## 11. Reproducibility
+﻿## 11. Reproducibility
 
-### Setup
+### 11.1 Setup
 
     # Windows
     .\run.ps1 setup
     # Linux / macOS
     ./run.sh setup
 
-### Dry-run (no dataset needed)
+### 11.2 Dry-run (no dataset needed)
 
     .\run.ps1 train-dry
     .\run.ps1 eval-dry
     .\run.ps1 viz-dry
 
-### Full pipeline
+### 11.3 Prepare the data
 
-    .\run.ps1 train --config configs/unet.yaml
-    .\run.ps1 train --config configs/unetpp.yaml
-    .\run.ps1 train --config configs/segformer.yaml
+1. Download Inria Aerial Image Labeling (see `data/README.md`).
+2. Place tiles under `data/raw/inria/train/{images,gt}/`.
+3. Build the holdout split:
 
-    .\run.ps1 eval --checkpoint checkpoints/unet/best.pt --split val
-    .\run.ps1 eval --checkpoint checkpoints/unetpp/best.pt --split val
-    .\run.ps1 eval --checkpoint checkpoints/segformer/best.pt --split val
+    python scripts/prepare_holdout.py
 
-    python -m src.extended_eval --only r1,r2,r3,r7
+   This copies the 72 Vienna + Tyrol-W image+gt pairs into
+   `data/raw/inria/test_holdout/{images,gt}/` (no files removed from
+   `train/`). Paths honor `cfg["data"]["root"]`, so `DATA_DIR` in
+   `.env` is respected.
+
+### 11.4 Train (3 models x 3 seeds)
+
+    # seed=42 (default)
+    python -m src.train --config configs/unet.yaml
+    python -m src.train --config configs/unetpp.yaml
+    python -m src.train --config configs/segformer.yaml
+
+    # additional seeds for multi-seed analysis
+    python -m src.train --config configs/unet_seed123.yaml
+    python -m src.train --config configs/unet_seed2024.yaml
+    python -m src.train --config configs/unetpp_seed123.yaml
+    python -m src.train --config configs/unetpp_seed2024.yaml
+    python -m src.train --config configs/segformer_seed123.yaml
+    python -m src.train --config configs/segformer_seed2024.yaml
+
+Every run stops by early stopping (patience 10 for CNNs, 12 for
+SegFormer). Actual per-run `epochs_run` and `best_epoch` are in §7.0.
+
+### 11.5 Evaluate (val + holdout)
+
+    # All checkpoints, both splits
+    python -m src.eval_cnn_multiseed
+
+    # One checkpoint at a time
+    python -m src.evaluate --checkpoint checkpoints/unet/best.pt --split val
+    python -m src.evaluate --checkpoint checkpoints/unet/best.pt --split holdout
+
+### 11.6 Extended analyses (R1-R7)
+
+    # val
+    python -m src.extended_eval --only r1,r2,r3,r7 --split val
+    python -m src.extended_eval --only r4 --models segformer --split val
+    python -m src.extended_eval --only r5 --split val
+
+    # holdout (the reference numbers in §7.3 and §8)
+    python -m src.extended_eval --only r3 --split holdout
+    python -m src.extended_eval --only r4 --models segformer --split holdout
+    python -m src.extended_eval --only r5 --split holdout
+
+### 11.7 SAM, latency, FLOPs
+
+    # SAM ViT-B zero-shot + SegFormer on the same 100 holdout tiles
+    python -m src.measure_sam_and_compare
+
+    # Forward-pass latency (batch=1, 512x512, AMP off)
+    python -m src.benchmark_latency
+
+    # FLOPs + peak memory (fvcore)
+    python -m src.measure_flops
+
+### 11.8 Figures + tests
+
     python -m src.make_figures
-
-### Tests
-
-    .\run.ps1 test      # 68 tests, <15 s
+    python -m src.error_analysis
+    python -m pytest tests/ -v
 
 ### Hardware
 
 All results on a single NVIDIA RTX 3060 Laptop (6 GB VRAM).
 
-| Model | Training time |
+| Item | Time |
 |---|---|
-| U-Net | ~1.5 h |
-| U-Net++ | ~2 h |
-| SegFormer-B2 | ~3.5 h |
-| **Total (3 seeds x 3 models + extended eval)** | **~22 GPU-hours** |
+| U-Net training | ~1.5 h per seed x 3 seeds |
+| U-Net++ training | ~2 h per seed x 3 seeds |
+| SegFormer-B2 training | ~3.5 h per seed x 3 seeds |
+| **Total (9 train runs)** | **~21 GPU-hours** |
 | Extended eval (R1-R7) | ~1 h |
+| SAM 100-tile | ~7 min |
+| Latency benchmark | <1 min |
 
----
+> `results/metrics.csv` includes HD95 overhead per tile, so its `ms/tile`
+> column is higher than the pure forward-pass numbers in §7.1. Use
+> `results/extended/latency_benchmark.json` for compute-only latency.
 
 ## 12. Repository Structure
 
