@@ -47,8 +47,8 @@ Exact filenames in `docs/split.md` and `docs/splits/`. One training image
 
 Two IoU variants are used and always reported explicitly:
 
-- **Per-tile IoU** (mean over 10,368 tiles). Tile-level quality; matches the
-  numbers used by most recent Inria papers on the same splits. Used for
+- **Per-tile IoU** (mean over 10,368 tiles). Tile-level quality; standard in segmentation
+  benchmarks. Used for
   primary model comparison.
 - **Per-image IoU** (aggregate tp/fp/fn per source image, then mean over 72).
   Avoids double-counting the 64-px tile overlap. Used for ablation studies
@@ -123,9 +123,13 @@ and ensemble alike, N=72 images.
 | SegFormer-B2 | 24.7 M | 25.2 G* | 292 MB |
 | SAM ViT-B (encoder only, 1024x1024) | 93.7 M | n/a | 2767.7 MB |
 
-U-Net++ uses 2.3× U-Net's FLOPs for +1.5 pt IoU — poor efficiency.
-*fvcore undercounts attention ops; the true SegFormer FLOPs are higher,
-likely still below U-Net++ (see README §4).*
+U-Net++ uses ~2.3× U-Net's FLOPs for +1.5 pt IoU — poor FLOPs efficiency.
+But **FLOPs ≠ latency**: measured forward-pass latency on the same
+RTX 3060 (batch=1, 512×512, AMP off) is U-Net 14.2 ms, U-Net++ 36.7 ms,
+SegFormer-B2 31.7 ms per tile. SegFormer trades ~2.2× U-Net's latency
+for the highest IoU; no model dominates on both compute and accuracy.
+*fvcore undercounts attention ops, so the true SegFormer FLOPs are
+higher than 25.2 G — though likely still below U-Net++.*
 
 ## What is limited or excluded
 

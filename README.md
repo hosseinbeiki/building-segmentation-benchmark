@@ -18,11 +18,16 @@ of negative results.
 
 ## Evaluation conventions
 
-> **Primary metric.** All holdout numbers use *per-tile* IoU (mean over
-> 10,368 tiles) unless explicitly marked *per-image* (aggregated tp/fp/fn
-> per source image, then mean over 72 images). Both are reported because
-> they answer different questions: per-tile reflects average tile-level
-> quality; per-image avoids double-counting the 64-px overlap between tiles.
+> **Two IoU variants — used for different purposes.**
+> - **Per-tile IoU** (mean over 10,368 tiles, one score per 512×512 tile):
+>   tile-level quality; this is the conventional unit in segmentation
+>   benchmarks and appears in the headline §7.1 tables.
+> - **Per-image IoU** (aggregate tp/fp/fn per source image, then mean over
+>   72 images): the unit of *statistical sampling*; used for every
+>   significance claim, ablation comparison, and paired bootstrap
+>   (§7.3, §8) so that resampling is done over independent image units,
+>   not the 64-px-overlapping tiles.
+> The two are consistent in direction and rank (SegFormer > U-Net++ > U-Net).
 >
 > **Validation is not test.** Kitsap (val, 36 images) was used for
 > checkpoint selection (early stopping and best-checkpoint pick), so val
@@ -51,8 +56,11 @@ of negative results.
    - Val (Kitsap, used for model selection): 0.685 ± 0.011 (3 seeds); this
      is upward-biased and not the reference number
 
-2. **U-Net overfits the training cities most** (generalization gap = +0.120),
-   while **SegFormer generalizes best** (= +0.066); U-Net++ in between (= +0.069).
+2. **U-Net's generalization gap is largest, but this is a single-seed observation.**
+   On seed=42 with 5 images per in-sample city, U-Net's gap (in-sample minus
+   holdout) is +0.120; SegFormer's is +0.066; U-Net++'s is +0.069. Caveat:
+   this is one seed and only 5 images per city. SegFormer and U-Net++ differ
+   by ~0.003 — within noise. We keep the observation as a *hint*, not a claim.
 
 3. **SegFormer's advantage is *not* uniform across building sizes.** It dominates
    on medium buildings (0.596 vs 0.496 U-Net), ties on large buildings
@@ -92,7 +100,7 @@ of negative results.
 9. **SegFormer's seed stability is dramatically tighter than the CNNs'**
    on holdout. Across 3 seeds, SegFormer's holdout IoU spans
    **[0.719, 0.724]** (range 0.005); U-Net's spans **[0.581, 0.638]**
-   (range 0.057) — a 10× wider range. A single-seed CNN run carries up to
+   (range 0.057) — roughly 6-11 pt wider range (min-max) across seeds. A single-seed CNN run carries up to
    ±3 pt uncertainty on cross-city generalization, enough to flip a "better
    than" conclusion. (Caveat: 3 seeds is a small sample; treat as
    indicative rather than precise.)
@@ -168,10 +176,13 @@ Rows 1-3 use ImageNet-pretrained encoders. Row 4 (SAM) is frozen, zero-shot.
 > to accurate. On this hardware all three fit comfortably in 6 GB VRAM, so
 > memory is the binding deployment constraint, not FLOPs.
 >
-> **Compute efficiency.** U-Net++ costs 2.3x the FLOPs of U-Net (74 G vs 31 G)
-> for a +1.5 pt val IoU gain -- poor efficiency. SegFormer-B2 delivers the
-> highest IoU at the lowest reported FLOPs (even after correcting for the
-> attention underestimate, its true FLOPs are likely below U-Net++).
+U-Net++ uses ~2.3× U-Net's FLOPs for a +1.5 pt IoU gain — poor
+FLOPs efficiency. But **FLOPs ≠ latency**: on our RTX 3060 (batch=1,
+512×512, AMP off), U-Net is 14.2 ms/tile, U-Net++ 36.7 ms/tile,
+SegFormer-B2 31.7 ms/tile (§6, `results/extended/latency_benchmark.json`).
+So SegFormer is neither the fastest nor the cheapest in FLOPs, but it
+delivers the highest IoU at ~2.2× U-Net's latency. Compute efficiency
+is a multi-axis trade-off; no single model dominates on all axes.
 
 **SAM ViT-B** is evaluated zero-shot. The `segment-geospatial` wrapper
 could not be installed on Windows (GDAL/rasterio conflicts), so we used
@@ -323,8 +334,8 @@ keeping data, hyperparameters, and the validation subset fixed.
 **Key observations:**
 
 1. **SegFormer's advantage is seed-robust**: even the worst seed (2024,
-   val=0.674) beats both CNNs by >5 pt. Its holdout std (0.003) is **10x
-   tighter** than the CNNs' (0.018-0.029).
+   val=0.674) beats both CNNs by >5 pt. Its holdout std (0.003) is
+   **~10x smaller** than the CNNs' (0.018–0.029) — caveat: 3 seeds only
 2. **CNN seed sensitivity is non-trivial**: U-Net's holdout IoU varies by
    ±4.8% across seeds — enough to flip the impression from "clearly better
    than U-Net++" (seed=123: 0.638) to "clearly worse" (seed=2024: 0.581).
@@ -367,8 +378,8 @@ from this table for brevity; their full-holdout numbers appear in §7.1.
    roads, cars, shadows, facades. It is a class-agnostic instance segmenter,
    not a semantic segmenter.
 
-3. **The gap is large and robust to sampling.** On 100 tiles, the 95% bootstrap
-   CI for SAM's IoU is approximately **[0.131, 0.205]** -- the upper bound
+3. **The gap is large relative to sampling noise.** On 100 tiles, a normal-approximation
+   95% CI for SAM's IoU (mean ± 1.96·se with se = std/√n) is **[0.131, 0.205]** -- the upper bound
    is 4.6x below SegFormer's 0.758 on the same tiles. Even SAM's best tile (0.47) is far
    below the mean of every trained model. Sampling variability cannot
    explain this gap.
@@ -535,7 +546,7 @@ All results on a single NVIDIA RTX 3060 Laptop (6 GB VRAM).
   Windows (GDAL/rasterio); we used the simpler `segment-anything` package with
   the ViT-B checkpoint instead. Full fine-tuning (LoRA or decoder) is not
   attempted — this would be a separate project (see `IDEAS.md`). Zero-shot SAM
-  reached 0.168 IoU (§7.5), confirming that in-domain training is necessary.
+  reached 0.168 IoU (§7.5), consistent with the hypothesis that in-domain training is necessary.
   The reported IoU is a **class-agnostic lower bound**: AMG
   produces masks for all objects (trees, cars, shadow edges) and our
   post-filter keeps a heuristic building-like subset. A tuned baseline
