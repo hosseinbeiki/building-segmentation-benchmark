@@ -2,7 +2,7 @@
 
 Builds one of three trainable segmentation models from a YAML config:
 U-Net, U-Net++, SegFormer-B2.  SAM-Geo (zero-shot) is handled separately
-in ``src/samgeo_eval.py`` because it has no training pipeline.
+in ``src/sam_zeroshot.py`` because it has no training pipeline.
 """
 from __future__ import annotations
 

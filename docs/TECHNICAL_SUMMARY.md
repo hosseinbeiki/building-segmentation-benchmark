@@ -170,6 +170,6 @@ higher than 25.2 G — though likely still below U-Net++.*
 - Detailed extended results (R1–R7, A4): `docs/DETAILED_RESULTS.md`
 - Split details: `docs/split.md` + `docs/splits/`
 - Figures: `docs/figures/` (8 PNGs)
-- Code: `src/` (14 modules)
+- Code: `src/` (17 modules)
 - Results: `results/` (metrics.csv, extended/*.json)
 - Tests: `tests/` (68 tests)

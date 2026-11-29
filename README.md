@@ -70,17 +70,13 @@ of negative results.
 4. **Uniform 3-model ensembling hurts** — holdout per-image IoU drops from
    **0.714** (SegFormer alone) to **0.671** (uniform ensemble), a **−6.0%**
    relative drop. When one model dominates, averaging dilutes its confident
-   predictions at the decision boundary. *(Correction: an earlier draft
-   reported −13.7%, an artifact of comparing ensemble per-image IoU against
-   a per-tile baseline.)*
+   predictions at the decision boundary.
 
 5. **3-way flip TTA *helps* SegFormer** — holdout per-image IoU rises from
    **0.714** (identity) to **0.729** (3-way flip average), a **+2.1%** gain.
    On val (Kitsap), the gain is +1.3%. The model is approximately
    flip-invariant from training augmentation, but averaging the three views
-   reduces boundary noise. *(Correction: an earlier draft incorrectly
-   reported −5.8% due to comparing TTA per-image IoU against a per-tile
-   baseline.)*
+   reduces boundary noise.
 
 6. **Failures tend to be all-or-nothing, not partial.** Worst-case tiles typically have
    IoU around 0.02 (all-or-nothing misses), not 0.3-0.5. HD95 reflects this:
@@ -102,7 +98,7 @@ of negative results.
    **[0.719, 0.724]** (range 0.005); U-Net's spans **[0.581, 0.638]**
    (range 0.057) — roughly 6-11 pt wider range (min-max) across seeds. A single-seed CNN run carries up to
    ±3 pt uncertainty on cross-city generalization, enough to flip a "better
-   than" conclusion. (Caveat: 3 seeds is a small sample; treat as
+   than" conclusion (Caveat: 3 seeds is a small sample; treat as
    indicative rather than precise.)
 
 > Point 4 (ensembling) is a negative result; Point 5 (TTA) is a positive one.
@@ -403,13 +399,10 @@ Two experiments on SegFormer-B2 (per-image IoU on holdout, 72 images):
    (SegFormer alone) to **0.671** (uniform average of U-Net + U-Net++ +
    SegFormer sigmoids), a **-6.0%** relative drop. When one model dominates,
    averaging dilutes its confident predictions at the decision boundary.
-   *(Correction: an earlier draft reported -13.7%, an artifact of comparing
-   ensemble per-image IoU against a per-tile baseline.)*
 
 2. **3-way flip TTA helps (mildly).** IoU rises from **0.714** (identity)
    to **0.729** (average of identity, h-flip, v-flip), a **+2.1%** gain.
-   On val, the gain is +1.3%. *(Correction: an earlier draft reported
-   -5.8%, the same metric-mismatch artifact.)*
+   On val, the gain is +1.3%.
 
 **Take-away.** Neither ablation changes the ranking: SegFormer's individual
 prediction (IoU 0.714) beats the 3-model ensemble (IoU 0.671), and 3-way TTA
@@ -565,6 +558,7 @@ All results on a single NVIDIA RTX 3060 Laptop (6 GB VRAM).
     building-segmentation-benchmark/
     |-- README.md
     |-- LICENSE
+    |-- check_env.py            # environment sanity check
     |-- requirements.txt
     |-- run.ps1 / run.sh
     |-- IDEAS.md
@@ -623,86 +617,87 @@ All results on a single NVIDIA RTX 3060 Laptop (6 GB VRAM).
 
 ---
 
-## 14. Citation
+﻿## 14. Citation
 
-If you use this benchmark, please cite the dataset, the model architectures,
-and the libraries:
+If you use this benchmark, please cite the dataset, the model
+architectures, and the libraries.
 
 ### Dataset
-
-```bibtex
-@misc{inria_aerial,
-  title  = {Inria Aerial Image Labeling Dataset},
-  author = {Maggiori, Emmanuel and others},
-  year   = {2017},
-  url    = {https://project.inria.fr/aerialimagelabeling/}
+@inproceedings{maggiori2017inria,
+title = {Can Semantic Labeling Methods Generalize to Any City?
+The Inria Aerial Image Labeling Benchmark},
+author = {Maggiori, Emmanuel and Tarabalka, Yuliya and Charpiat, Guillaume
+and Alliez, Pierre},
+booktitle = {IEEE International Geoscience and Remote Sensing Symposium (IGARSS)},
+year = {2017}
 }
 
-### Model architectures
+text
 
+### Model architectures
 @inproceedings{ronneberger2015unet,
-  title     = {U-Net: Convolutional Networks for Biomedical Image Segmentation},
-  author    = {Ronneberger, Olaf and Fischer, Philipp and Brox, Thomas},
-  booktitle = {International Conference on Medical Image Computing and
-               Computer-Assisted Intervention (MICCAI)},
-  year      = {2015}
+title = {U-Net: Convolutional Networks for Biomedical Image Segmentation},
+author = {Ronneberger, Olaf and Fischer, Philipp and Brox, Thomas},
+booktitle = {International Conference on Medical Image Computing and
+Computer-Assisted Intervention (MICCAI)},
+year = {2015}
 }
 
 @inproceedings{zhou2018unetpp,
-  title     = {UNet++: A Nested U-Net Architecture for Medical Image Segmentation},
-  author    = {Zhou, Zongwei and Siddiquee, Md Mahfuzur Rahman and Tajbakhsh, Nima
-               and Liang, Jianming},
-  booktitle = {Deep Learning in Medical Image Analysis and Multimodal Learning
-               for Clinical Decision Support (DLMIA)},
-  year      = {2018}
+title = {UNet++: A Nested U-Net Architecture for Medical Image Segmentation},
+author = {Zhou, Zongwei and Siddiquee, Md Mahfuzur Rahman and
+Tajbakhsh, Nima and Liang, Jianming},
+booktitle = {Deep Learning in Medical Image Analysis and Multimodal Learning
+for Clinical Decision Support (DLMIA)},
+year = {2018}
 }
 
 @inproceedings{xie2021segformer,
-  title     = {SegFormer: Simple and Efficient Design for Semantic Segmentation
-               with Transformers},
-  author    = {Xie, Enze and Wang, Wenhai and Yu, Zhiding and Anandkumar, Anima
-               and Alvarez, Jose M. and Luo, Ping},
-  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
-  year      = {2021}
+title = {SegFormer: Simple and Efficient Design for Semantic Segmentation
+with Transformers},
+author = {Xie, Enze and Wang, Wenhai and Yu, Zhiding and Anandkumar, Anima
+and Alvarez, Jose M. and Luo, Ping},
+booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+year = {2021}
 }
 
 @inproceedings{kirillov2023sam,
-  title     = {Segment Anything},
-  author    = {Kirillov, Alexander and Mintun, Eric and Ravi, Nikhila and Mao,
-               Hanzi and Rolland, Chloe and Gustafson, Laura and Xiao, Tete and
-               Whitehead, Spencer and Berg, Alexander C. and Lo, Wan-Yen and
-               Doll{\'a}r, Piotr and Girshick, Ross},
-  booktitle = {IEEE/CVF International Conference on Computer Vision (ICCV)},
-  year      = {2023}
+title = {Segment Anything},
+author = {Kirillov, Alexander and Mintun, Eric and Ravi, Nikhila and
+Mao, Hanzi and Rolland, Chloe and Gustafson, Laura and
+Xiao, Tete and Whitehead, Spencer and Berg, Alexander C. and
+Lo, Wan-Yen and Doll{'a}r, Piotr and Girshick, Ross},
+booktitle = {IEEE/CVF International Conference on Computer Vision (ICCV)},
+year = {2023}
 }
 
-### Libraries
+text
 
+### Libraries
 @misc{smp_lib,
-  title  = {Segmentation Models PyTorch},
-  author = {Iakubovskii, Pavel},
-  year   = {2019},
-  url    = {https://github.com/qubvel/segmentation_models.pytorch}
+title = {Segmentation Models PyTorch},
+author = {Iakubovskii, Pavel},
+year = {2019},
+url = {https://github.com/qubvel/segmentation_models.pytorch}
 }
 
 @inproceedings{paszke2019pytorch,
-  title     = {PyTorch: An Imperative Style, High-Performance Deep Learning Library},
-  author    = {Paszke, Adam and Gross, Sam and Massa, Francisco and Lerer, Adam
-               and Bradbury, James and Chanan, Gregory and Killeen, Trevor and
-               Lin, Zeming and Gimelshein, Natalia and Antiga, Luca and others},
-  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
-  year      = {2019}
+title = {PyTorch: An Imperative Style, High-Performance Deep Learning Library},
+author = {Paszke, Adam and Gross, Sam and Massa, Francisco and Lerer, Adam
+and Bradbury, James and Chanan, Gregory and Killeen, Trevor and
+Lin, Zeming and Gimelshein, Natalia and Antiga, Luca and others},
+booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+year = {2019}
 }
 
 @misc{timm_lib,
-  title  = {PyTorch Image Models (timm)},
-  author = {Wightman, Ross},
-  year   = {2019},
-  url    = {https://github.com/huggingface/pytorch-image-models}
+title = {PyTorch Image Models (timm)},
+author = {Wightman, Ross},
+year = {2019},
+url = {https://github.com/huggingface/pytorch-image-models}
 }
-```
 
----
+text
 
 ## 15. License
 

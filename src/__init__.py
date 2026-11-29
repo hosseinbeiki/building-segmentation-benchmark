@@ -1,6 +1,6 @@
 ﻿"""Building segmentation benchmark package.
 
-Entry-point modules (``train``, ``evaluate``, ``visualize``, ``samgeo_eval``)
+Entry-point modules (``train``, ``evaluate``, ``visualize``, ``sam_zeroshot``)
 are intentionally NOT re-exported here to avoid import side-effects when
 running them via ``python -m src.<module>``. Import them explicitly::
 
