@@ -1,4 +1,4 @@
-﻿"""Extended research-grade evaluation (R1-R7).
+"""Extended research-grade evaluation (R1-R7).
 
 R1. Per-city IoU breakdown (in-sample vs out-of-sample)
 R2. Threshold sweep + PR curve

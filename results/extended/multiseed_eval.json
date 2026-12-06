@@ -1,0 +1,173 @@
+[
+  {
+    "model": "unet",
+    "val": {
+      "iou": 0.6043,
+      "dice": 0.6947,
+      "boundary_iou": 0.4011,
+      "precision": 0.8297,
+      "recall": 0.6823
+    },
+    "val_hd95": 122.66,
+    "holdout": {
+      "iou": 0.6218,
+      "dice": 0.7135,
+      "boundary_iou": 0.3375,
+      "precision": 0.8031,
+      "recall": 0.7431
+    },
+    "holdout_hd95": 118.79
+  },
+  {
+    "model": "unet_seed123",
+    "val": {
+      "iou": 0.6391,
+      "dice": 0.7309,
+      "boundary_iou": 0.4104,
+      "precision": 0.8163,
+      "recall": 0.7401
+    },
+    "val_hd95": 99.97,
+    "holdout": {
+      "iou": 0.6378,
+      "dice": 0.7339,
+      "boundary_iou": 0.3456,
+      "precision": 0.7877,
+      "recall": 0.7764
+    },
+    "holdout_hd95": 106.05
+  },
+  {
+    "model": "unet_seed2024",
+    "val": {
+      "iou": 0.6248,
+      "dice": 0.721,
+      "boundary_iou": 0.3879,
+      "precision": 0.807,
+      "recall": 0.7328
+    },
+    "val_hd95": 97.97,
+    "holdout": {
+      "iou": 0.5808,
+      "dice": 0.679,
+      "boundary_iou": 0.2754,
+      "precision": 0.6981,
+      "recall": 0.8006
+    },
+    "holdout_hd95": 133.3
+  },
+  {
+    "model": "unetpp",
+    "val": {
+      "iou": 0.6191,
+      "dice": 0.7108,
+      "boundary_iou": 0.4036,
+      "precision": 0.8522,
+      "recall": 0.6878
+    },
+    "val_hd95": 114.7,
+    "holdout": {
+      "iou": 0.6138,
+      "dice": 0.7085,
+      "boundary_iou": 0.3431,
+      "precision": 0.8369,
+      "recall": 0.7058
+    },
+    "holdout_hd95": 116.44
+  },
+  {
+    "model": "unetpp_seed123",
+    "val": {
+      "iou": 0.6322,
+      "dice": 0.7255,
+      "boundary_iou": 0.4071,
+      "precision": 0.8547,
+      "recall": 0.7001
+    },
+    "val_hd95": 97.9,
+    "holdout": {
+      "iou": 0.6255,
+      "dice": 0.7206,
+      "boundary_iou": 0.3358,
+      "precision": 0.8127,
+      "recall": 0.7374
+    },
+    "holdout_hd95": 106.16
+  },
+  {
+    "model": "unetpp_seed2024",
+    "val": {
+      "iou": 0.599,
+      "dice": 0.69,
+      "boundary_iou": 0.3975,
+      "precision": 0.8546,
+      "recall": 0.6623
+    },
+    "val_hd95": 130.22,
+    "holdout": {
+      "iou": 0.6486,
+      "dice": 0.7404,
+      "boundary_iou": 0.362,
+      "precision": 0.8228,
+      "recall": 0.7565
+    },
+    "holdout_hd95": 102.29
+  },
+  {
+    "model": "segformer",
+    "val": {
+      "iou": 0.6878,
+      "dice": 0.7774,
+      "boundary_iou": 0.4208,
+      "precision": 0.8515,
+      "recall": 0.7713
+    },
+    "val_hd95": 72.81,
+    "holdout": {
+      "iou": 0.7186,
+      "dice": 0.8044,
+      "boundary_iou": 0.3753,
+      "precision": 0.8407,
+      "recall": 0.8295
+    },
+    "holdout_hd95": 71.22
+  },
+  {
+    "model": "segformer_seed123",
+    "val": {
+      "iou": 0.6945,
+      "dice": 0.7842,
+      "boundary_iou": 0.4181,
+      "precision": 0.8442,
+      "recall": 0.7846
+    },
+    "val_hd95": 70.19,
+    "holdout": {
+      "iou": 0.7239,
+      "dice": 0.8076,
+      "boundary_iou": 0.3827,
+      "precision": 0.8353,
+      "recall": 0.8422
+    },
+    "holdout_hd95": 72.31
+  },
+  {
+    "model": "segformer_seed2024",
+    "val": {
+      "iou": 0.6737,
+      "dice": 0.7648,
+      "boundary_iou": 0.4084,
+      "precision": 0.8661,
+      "recall": 0.7454
+    },
+    "val_hd95": 76.31,
+    "holdout": {
+      "iou": 0.721,
+      "dice": 0.8048,
+      "boundary_iou": 0.3727,
+      "precision": 0.8484,
+      "recall": 0.8315
+    },
+    "holdout_hd95": 71.96
+  }
+]

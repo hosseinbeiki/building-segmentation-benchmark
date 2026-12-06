@@ -1,4 +1,4 @@
-﻿# Ideas Backlog (Out of Scope)
+# Ideas Backlog (Out of Scope)
 
 Per the project's scope-lock rule, new ideas are recorded here instead of
 being implemented in the main codebase. These may become follow-up projects.

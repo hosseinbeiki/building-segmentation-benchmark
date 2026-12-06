@@ -1,4 +1,4 @@
-﻿"""Lightweight tests for src/train.py helpers (no actual training)."""
+"""Lightweight tests for src/train.py helpers (no actual training)."""
 import math
 
 import pytest
@@ -45,3 +45,7 @@ def test_set_seed_is_deterministic() -> None:
     set_seed(123)
     b = (random.random(), float(np.random.rand()), torch.rand(1).item())
     assert a == pytest.approx(b)
+
+
+def test_dry_run_config_never_resumes():
+    assert _build_dry_run_config()["training"]["resume"] is False

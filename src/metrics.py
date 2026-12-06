@@ -1,11 +1,12 @@
-﻿"""Evaluation metrics for binary segmentation.
+"""Evaluation metrics for binary segmentation.
 
 All metrics operate on raw logits. Binarization: sigmoid(logits) > threshold.
 Values are returned as Python floats (mean over the batch) unless suffixed
 with ``_per_image``, in which case a 1-D tensor is returned.
 
 Convention: if both prediction and target are empty (no positives), the
-per-image score is 1.0 (matches torchmetrics).
+per-image score is 1.0 (a project convention; torchmetrics does not
+return 1.0 for empty inputs by default).
 """
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-﻿"""Configuration loader.
+"""Configuration loader.
 
 Responsibilities
 ----------------

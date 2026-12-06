@@ -1,4 +1,4 @@
-﻿"""Benchmark raw forward-pass latency for the three trainable models.
+"""Benchmark raw forward-pass latency for the three trainable models.
 
 Standards used:
   - batch = 1, tile = 512 x 512 (the inference unit)

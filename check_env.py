@@ -1,4 +1,4 @@
-﻿"""Environment sanity check."""
+"""Environment sanity check."""
 import importlib, sys
 
 def v(mod):

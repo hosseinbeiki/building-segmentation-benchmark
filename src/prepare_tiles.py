@@ -1,4 +1,4 @@
-﻿"""Pre-tile Inria training images to 512x512 for fast training.
+"""Pre-tile Inria training images to 512x512 for fast training.
 
 Saves tiles as PNG (image + mask pair) under::
 
@@ -16,6 +16,8 @@ from PIL import Image
 
 from src.config import load_config, repo_root
 from src.data import (
+    HOLDOUT_CITIES,
+    TRAIN_CITIES,
     list_inria_samples,
     sliding_window_tiles,
     spatial_split_by_city,
@@ -57,7 +59,13 @@ def main():
     out_base = repo_root() / "data" / "processed" / "inria"
 
     train = list_inria_samples(raw_root, "train", require_masks=True)
-    tr, _va = spatial_split_by_city(train, val_city=cfg["data"].get("val_city", "kitsap"))
+    data_cfg = cfg["data"]
+    tr, _va = spatial_split_by_city(
+        train,
+        val_city=data_cfg.get("val_city", "kitsap"),
+        train_cities=tuple(data_cfg.get("train_cities", TRAIN_CITIES)),
+        holdout_cities=tuple(data_cfg.get("holdout_cities", HOLDOUT_CITIES)),
+    )
     print(f"Pre-tiling {len(tr)} TRAIN images (val kept as sliding-window):")
 
     n = pre_tile_split(tr, out_base / "train", tile_size=512, overlap=0)

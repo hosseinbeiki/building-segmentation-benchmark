@@ -1,4 +1,4 @@
-﻿"""Tests for src/metrics.py."""
+"""Tests for src/metrics.py."""
 import torch
 
 from src.metrics import (
@@ -71,7 +71,7 @@ def test_boundary_iou_disjoint_squares() -> None:
 
 
 def test_boundary_iou_both_empty() -> None:
-    # Both empty -> empty boundaries -> convention returns 1.0 (matches torchmetrics).
+    # Both empty -> empty boundaries -> convention returns 1.0 (project convention).
     logits = torch.full((1, 1, 32, 32), -10.0)
     target = torch.zeros(1, 1, 32, 32)
     assert boundary_iou_score(logits, target) == pytest.approx(1.0, abs=1e-6)

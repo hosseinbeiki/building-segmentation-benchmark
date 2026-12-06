@@ -1,4 +1,4 @@
-﻿"""Measure SAM stats + compare SegFormer on the SAME 100 tiles SAM used.
+"""Measure SAM stats + compare SegFormer on the SAME 100 tiles SAM used.
 
 Outputs:
   - adds SAM entry to results/compute.json (params, size, encoder peak mem)

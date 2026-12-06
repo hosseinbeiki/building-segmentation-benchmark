@@ -14,6 +14,18 @@ and `split.json` (structured, includes city breakdown).
 
 **Total: 179 image+GT pairs**, all from the Inria Aerial Image Labeling dataset.
 
+## How the roles are enforced
+
+The city roles are fixed in `src/data.py` (`TRAIN_CITIES = (austin, chicago)`,
+`VAL_CITY = kitsap`, `HOLDOUT_CITIES = (vienna, tyrol-w)`) and repeated as
+`train_cities` / `holdout_cities` in every config. `spatial_split_by_city`
+uses an allow-list, raises `ValueError` if the three roles overlap, and never
+returns a holdout-city image in train or val. `build_dataloaders` additionally
+rejects a pre-tiled train set (`data/processed/.../manifest.json`) that
+contains any city outside `train_cities`. Hence it does not matter whether the
+Vienna / Tyrol-W files still sit in `train/` or were moved to `test_holdout/`.
+Tests: `tests/test_data.py` (holdout-exclusion and manifest checks).
+
 ## Why a spatial (not random) split?
 
 A random 80/20 split of tiles would leak information: adjacent 512x512 tiles
@@ -27,24 +39,21 @@ measuring generalization.
 
 ## Why 71 training images instead of 72?
 
-One training image, `austin4.tif`, was **excluded** because all download
-attempts failed to complete:
+**Data source.** The Inria images were downloaded from the Hugging Face mirror
+`blanchon/INRIA-Aerial-Image-Labeling`, not from the official Inria site.
 
-- 3 attempts over 3 different sessions, using two download tools
-  (`aria2c --continue=true`, Free Download Manager) and 3 different mirror
-  endpoints
-- Every attempt stalled at ~40 MB of 71 MB due to intermittent CDN timeouts
-  on the `hf-mirror.com` endpoint (the CDN re-directs to AWS `us.aws.cdn.hf.co`,
-  which is unreliable from our network)
-- We chose not to train on a truncated image (PIL cannot decode incomplete
-  `.tif`; training on corrupted pixels would be worse than skipping the image)
+**Excluded file.** `austin4.tif` could not be downloaded completely:
 
-**Impact:** 71 instead of 72 = 1.4% shortfall. No conclusion in this benchmark
-depends on a single training tile. The model still sees austin (35 images) and
-chicago (36 images).
+- Three attempts, each stopping at about 40 MB of the roughly 71 MB file. The
+  downloader (`aria2c`) gave up at 57% on the last attempt.
+- One partial copy (40.7 MB) was left on disk; it was deleted so that it could
+  not be used by accident.
+- We chose to exclude the image instead of training on a truncated file.
 
-We document this explicitly rather than silently patching the number, because
-reproducibility requires honesty about the exact data used.
+**Impact:** 71 instead of 72 images (1.4% fewer). No conclusion in this
+benchmark depends on a single training tile; the model still sees Austin
+(35 images) and Chicago (36 images). The exclusion is documented here rather
+than hidden, so that the exact data used is reproducible.
 
 ## Why Vienna + Tyrol-W as holdout?
 
@@ -53,7 +62,7 @@ has no public ground truth -- it is held for the competition leaderboard.
 
 To provide a genuine out-of-distribution test that anyone can reproduce, we
 instead used two cities from the official Inria `train/` folder that we
-Inria train/ folder but that we reserved from training:
+reserved from training:
 
 - **vienna** (36 images + GT)
 - **tyrol-w** (36 images + GT)

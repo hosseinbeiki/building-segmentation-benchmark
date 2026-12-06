@@ -5,10 +5,12 @@ A reproducible benchmark comparing **CNN** (U-Net, U-Net++), a **Transformer**
 aerial imagery, with statistically-grounded evaluation and explicit reporting
 of negative results.
 
-> **TL;DR** SegFormer-B2 significantly outperforms both CNN baselines on
-> the cross-city holdout (delta IoU = +0.129 to +0.136, paired bootstrap
-> 95% CI excludes 0). Uniform 3-model ensembling hurts (-6.0%); 3-way flip
-> TTA slightly *helps* (+2.1%). Both directions reported.
+> **TL;DR** SegFormer-B2 clearly outperforms both CNN baselines on the
+> cross-city holdout (seed 42, per-image IoU: +0.129 to +0.136, paired
+> bootstrap 95% CI excludes 0; the 3-seed means agree). Uniform 3-model
+> ensembling lowers IoU (-4.3 pt, -6.0% relative); 3-way flip TTA raises it
+> slightly (+1.5 pt, +2.1% relative, single seed, no CI). Both directions
+> reported.
 
 > **Navigation.** [TECHNICAL_SUMMARY.md](docs/TECHNICAL_SUMMARY.md) (1-page overview) |
 > [DETAILED_RESULTS.md](docs/DETAILED_RESULTS.md) (deep dive) |
@@ -19,15 +21,18 @@ of negative results.
 ## Evaluation conventions
 
 > **Two IoU variants — used for different purposes.**
-> - **Per-tile IoU** (mean over 10,368 tiles, one score per 512×512 tile):
->   tile-level quality; this is the conventional unit in segmentation
->   benchmarks and appears in the headline §7.1 tables.
+> - **Per-tile IoU** (mean over 10,368 tiles, one score per 512×512 tile,
+>   empty-GT + empty-prediction tiles score 1.0): appears in the §7.1, §7.2 and
+>   §7.4 tables. It is **not** the Inria-standard global pixel IoU, and
+>   overlapping tile borders are scored twice, so these numbers are not
+>   comparable to published Inria results.
 > - **Per-image IoU** (aggregate tp/fp/fn per source image, then mean over
 >   72 images): the unit of *statistical sampling*; used for every
 >   significance claim, ablation comparison, and paired bootstrap
 >   (§7.3, §8) so that resampling is done over independent image units,
 >   not the 64-px-overlapping tiles.
-> The two are consistent in direction and rank (SegFormer > U-Net++ > U-Net).
+> Both put SegFormer first by a wide margin. The order of the two CNNs is
+> *not* stable: it changes between metrics and seeds (§7.2 vs §7.3, §7.4).
 >
 > **Validation is not test.** Kitsap (val, 36 images) was used for
 > checkpoint selection (early stopping and best-checkpoint pick), so val
@@ -36,7 +41,7 @@ of negative results.
 > images) is the true out-of-sample test**, and is the reference for every
 > headline claim below.
 >
-> **Ablations.** Sections 7.3 (bootstrap), 8.1 (ensemble), 8.2 (TTA) use
+> **Ablations.** Section 7.3 (bootstrap) and the two ablations in §8 use
 > *per-image* IoU for internal consistency — every baseline is recomputed
 > with the same function, so deltas are directly comparable.
 
@@ -52,7 +57,8 @@ of negative results.
      vs 0.578 (U-Net) / 0.585 (U-Net++)
    - Paired bootstrap 95% CI on holdout (per-image):
      SegFormer - U-Net = **+0.136 [+0.111, +0.164]**;
-     SegFormer - U-Net++ = **+0.129 [+0.114, +0.145]** — both significant
+     SegFormer - U-Net++ = **+0.129 [+0.114, +0.145]** (seed-42 checkpoints) —
+     both intervals exclude 0
    - Val (Kitsap, used for model selection): 0.685 ± 0.011 (3 seeds); this
      is upward-biased and not the reference number
 
@@ -62,29 +68,40 @@ of negative results.
    this is one seed and only 5 images per city. SegFormer and U-Net++ differ
    by ~0.003 — within noise. We keep the observation as a *hint*, not a claim.
 
-3. **SegFormer's advantage is *not* uniform across building sizes.** It dominates
+3. **SegFormer's advantage is *not* uniform across building sizes**
+   (Kitsap val, seed 42 — selection-biased; not re-run on the holdout). It dominates
    on medium buildings (0.596 vs 0.496 U-Net), ties on large buildings
    (0.655 vs 0.654 U-Net, but U-Net++ wins at 0.697), and **loses to U-Net on
    small buildings** (0.223 vs 0.248). More nuanced than "transformers are better".
 
 4. **Uniform 3-model ensembling hurts** — holdout per-image IoU drops from
    **0.714** (SegFormer alone) to **0.671** (uniform ensemble), a **−6.0%**
-   relative drop. When one model dominates, averaging dilutes its confident
-   predictions at the decision boundary.
+   relative drop. A plausible but **untested** explanation is that averaging
+   the dominant model's confident probabilities with those of two models that
+   are ~0.13 IoU weaker pulls borderline pixels below the 0.5 threshold; a
+   weighted or CNN-only ensemble (not run) would test this.
 
 5. **3-way flip TTA *helps* SegFormer** — holdout per-image IoU rises from
    **0.714** (identity) to **0.729** (3-way flip average), a **+2.1%** gain.
-   On val (Kitsap), the gain is +1.3%. The model is approximately
-   flip-invariant from training augmentation, but averaging the three views
-   reduces boundary noise.
+   On val (Kitsap), the gain is +1.3%. This is a small, single-seed
+   difference measured without a confidence interval (72 images); it should
+   be read as "TTA did not hurt and may help slightly", not as an established
+   gain. The mechanism (e.g. reduced boundary noise) was not investigated.
 
-6. **Failures tend to be all-or-nothing, not partial.** Worst-case tiles typically have
-   IoU around 0.02 (all-or-nothing misses), not 0.3-0.5. HD95 reflects this:
-   SegFormer's HD95 (72.8 px) is **41% lower** than U-Net's (122.7 px), a larger
-   gap than the 14% IoU gap. HD95 amplifies tail-risk differences between models.
+6. **SegFormer's boundary-distance errors (HD95) are much smaller.** On the
+   holdout (seed 42), SegFormer's HD95 is 71.2 px vs 118.8 px for U-Net (40%
+   lower), a larger relative gap than its per-tile IoU gain (+15.6%). HD95 is
+   sensitive to a few badly wrong tiles, so it separates the models more than
+   IoU does. The worst-5 tiles inspected on Kitsap val are complete misses
+   (IoU about 0.02); since those tiles are selected for low IoU, this alone
+   does not show that failures are generally all-or-nothing (only 19–33% of
+   tiles reach IoU >= 0.7, see §10).
 
-7. **Cross-city holdout (Vienna + Tyrol-W) is *easier* than Kitsap val.**
-   Counter-intuitive but reproducible; Kitsap happens to be a harder domain.
+7. **Per-tile IoU is higher on the holdout than on Kitsap val for SegFormer**
+   (0.721 vs 0.685, 3-seed means); for the CNNs the two differ by about as much
+   as the seed-to-seed spread, in either direction (§7.4). Because val is
+   selection-biased and the per-tile score depends on each city's share of
+   empty tiles, we do not conclude that one domain is intrinsically harder.
 
 8. **Zero-shot SAM did not match trained models in this configuration.**
    SAM ViT-B reaches IoU 0.168 ± 0.189 on 100 holdout tiles; on the *same
@@ -93,13 +110,14 @@ of negative results.
    than a tuned SAM baseline. Fine-tuning is the natural next step
    (see §7.5 and `IDEAS.md`).
 
-9. **SegFormer's seed stability is dramatically tighter than the CNNs'**
-   on holdout. Across 3 seeds, SegFormer's holdout IoU spans
+9. **SegFormer's holdout IoU varies less across seeds than the CNNs'.** Across 3 seeds, SegFormer's holdout IoU spans
    **[0.719, 0.724]** (range 0.005); U-Net's spans **[0.581, 0.638]**
-   (range 0.057) — roughly 6-11 pt wider range (min-max) across seeds. A single-seed CNN run carries up to
+   (range 0.057). The CNN min–max ranges (0.035 for U-Net++, 0.057 for U-Net)
+   are roughly 6–11× SegFormer's. A single-seed CNN run carries up to
    ±3 pt uncertainty on cross-city generalization, enough to flip a "better
    than" conclusion (Caveat: 3 seeds is a small sample; treat as
-   indicative rather than precise.)
+   indicative rather than precise. Part of the CNN spread may come from the
+   checkpoint-selection protocol rather than the architecture — see §7.0.)
 
 > Point 4 (ensembling) is a negative result; Point 5 (TTA) is a positive one.
 > Both are reported with the same prominence.
@@ -124,7 +142,7 @@ Primary: **Inria Aerial Image Labeling** (<https://project.inria.fr/aerialimagel
 | Split | Cities | Images | Purpose |
 |---|---|---|---|
 | Train | Austin, Chicago | 71 | Model fitting |
-| Validation | Kitsap | 36 | Hyperparameter + model selection |
+| Validation | Kitsap | 36 | Early stopping / checkpoint selection (12 of the 36 images are used during training) |
 | Holdout test | Vienna, Tyrol-W | 72 | Final held-out evaluation |
 
 Tiling: inference at 512x512 with 64-pixel overlap. Training uses pre-tiled
@@ -136,10 +154,13 @@ city during training or validation.
 
 Exact image lists for all three splits are in [`docs/split.md`](docs/split.md)
 and machine-readable in [`docs/splits/`](docs/splits/) (`train.txt`, `val.txt`,
-`test_holdout.txt`, `split.json`). One training image (`austin4.tif`) was
-**excluded** after 3 failed download attempts (intermittent CDN timeouts),
-reducing train from 72 to 71 images (<1.4% shortfall). This affects no
-conclusion; see `docs/split.md` for full rationale.
+`test_holdout.txt`, `split.json`). The data were obtained from the
+Hugging Face mirror `blanchon/INRIA-Aerial-Image-Labeling`, not from the
+official Inria site. One training image, `austin4.tif`, was **excluded**: three
+download attempts stopped at about 40 MB of roughly 71 MB (the downloader,
+`aria2c`, gave up at 57%), and we chose to drop it rather than train on a
+truncated file. This reduces train from 72 to 71 images (<1.4%); details in
+`docs/split.md`.
 
 ---
 
@@ -169,16 +190,15 @@ Rows 1-3 use ImageNet-pretrained encoders. Row 4 (SAM) is frozen, zero-shot.
 > systematically **underestimates SegFormer-B2**, whose transformer blocks are
 > dominated by attention: the reported 25.2 G is a *lower bound*. U-Net and
 > U-Net++ are mostly convolutional, so their counts (31.3 G, 73.7 G) are close
-> to accurate. On this hardware all three fit comfortably in 6 GB VRAM, so
-> memory is the binding deployment constraint, not FLOPs.
->
-U-Net++ uses ~2.3× U-Net's FLOPs for a +1.5 pt IoU gain — poor
-FLOPs efficiency. But **FLOPs ≠ latency**: on our RTX 3060 (batch=1,
-512×512, AMP off), U-Net is 14.2 ms/tile, U-Net++ 36.7 ms/tile,
-SegFormer-B2 31.7 ms/tile (§6, `results/extended/latency_benchmark.json`).
-So SegFormer is neither the fastest nor the cheapest in FLOPs, but it
-delivers the highest IoU at ~2.2× U-Net's latency. Compute efficiency
-is a multi-axis trade-off; no single model dominates on all axes.
+> to accurate. All three fit comfortably in 6 GB of VRAM.
+
+U-Net++ uses ~2.3× U-Net's FLOPs for +1.5 pt val IoU (seed 42; +1.6 pt
+holdout IoU over 3 seeds, within seed noise). But **FLOPs ≠ latency**: on our
+RTX 3060 (batch=1, 512×512, AMP off), U-Net takes 14.2 ms/tile, U-Net++
+36.7 ms and SegFormer-B2 31.7 ms (§7.1,
+`results/extended/latency_benchmark.json`). SegFormer has the lowest counted
+FLOPs (a lower bound) but is ~2.2× slower than U-Net, and gives the highest
+IoU. No model dominates on all axes.
 
 **SAM ViT-B** is evaluated zero-shot. The `segment-geospatial` wrapper
 could not be installed on Windows (GDAL/rasterio conflicts), so we used
@@ -194,11 +214,11 @@ See §7.5 and `IDEAS.md`.
 | Loss | BCE + Dice (0.5 / 0.5) |
 | Optimizer | AdamW, lr = 1e-4 (CNN) / 5e-5 (SegFormer) |
 | Weight decay | 1e-4 |
-| Scheduler | Linear warmup + cosine decay |
+| Scheduler | Linear warmup (1 epoch CNN / 3 epochs SegFormer) + cosine decay over the 50-epoch cap |
 | Max epochs | 50 (ceiling; all runs stopped earlier via early stopping) |
 | Batch size | 4 (CNN) / 2 (SegFormer), 6 GB VRAM constraint |
 | Grad accumulation | 2 (CNN) / 4 (SegFormer) |
-| Seed | 42 |
+| Seed | 42 (also 123 and 2024, §7.4) |
 | Mixed precision | AMP (torch.amp) |
 | Augmentation | hflip + vflip + rotate90 (p=0.5) + mild color jitter |
 
@@ -207,7 +227,12 @@ the 50-epoch ceiling. Actual `epochs_run` and `best_epoch` per model/seed are
 tabulated in §7.0. The "max 50" in each config is a safety ceiling, not a
 tuned parameter — the active stopping rule is
 `EarlyStopping(monitor="val_iou", patience=10..12, mode="max")`.
-See `logs/<model>/summary.json` for per-run values.
+See `results/runs/<model>/summary.json` for per-run values.
+
+Because runs stop after 11–28 epochs, the cosine schedule (planned over 50
+epochs) barely decays: the learning rate is still 9.0e-5 at epoch 11 of a
+CNN run. Training is therefore effectively at a near-constant LR; a lower or
+faster-decaying LR was not tried (see §7.0).
 
 Hardware: single RTX 3060 Laptop (6 GB).
 
@@ -217,7 +242,7 @@ Hardware: single RTX 3060 Laptop (6 GB).
 
 - **IoU** — primary (per-tile mean)
 - **Dice / F1** — harmonic mean
-- **Boundary IoU** — IoU within 5-pixel band around boundaries
+- **Boundary IoU** — IoU within a 5-pixel band around boundaries (after Cheng et al., CVPR 2021; erosion-based approximation, see `src/metrics.py`)
 - **HD95** — 95th percentile of bidirectional boundary distances (px).
   Convention: both empty = 0; one empty = tile diagonal (724 px).
 - **Precision / Recall**
@@ -225,8 +250,10 @@ Hardware: single RTX 3060 Laptop (6 GB).
   (batch 1, 512×512, AMP off), see `src/benchmark_latency.py`
 - **Model size** — MB of FP32 weights
 
-Conventions: both-empty tiles count as IoU=1.0 (torchmetrics-compatible).
-Val = 5,184 tiles (36 Kitsap images). Holdout = ~10,368 tiles (72 images).
+Conventions: tiles with neither GT nor predicted buildings count as IoU = 1.0
+(a tile with predictions but no GT scores 0). Val = 5,184 tiles (36 Kitsap
+images); holdout = 10,368 tiles (72 images); 144 overlapping tiles per
+5000×5000 image, each scored independently (no full-image stitching).
 
 ---
 
@@ -237,7 +264,7 @@ Val = 5,184 tiles (36 Kitsap images). Holdout = ~10,368 tiles (72 images).
 The `epochs: 50` in each config is a ceiling. In practice every run stopped
 via early stopping (patience 10 for CNNs, 12 for SegFormer-B2) — none reached
 the cap. The table records what was actually run, per model and seed, as
-reported in `logs/<model>/summary.json`.
+reported in `results/runs/<model>/summary.json`.
 
 | Model | seed | cap | epochs_run | best_epoch |
 |---|---|---|---|---|
@@ -251,22 +278,47 @@ reported in `logs/<model>/summary.json`.
 | SegFormer-B2 | 123 | 50 | 17 | 5 |
 | SegFormer-B2 | 2024 | 50 | 23 | 11 |
 
-Because no run reached the cap, the earlier "epochs=30 vs epochs=50"
-inconsistency across config files has **no effect on the reported results**.
-Config files are now uniform (all 50) and the table above documents the
-actual per-run values. Readers who want to verify may inspect
-`logs/<model>/metrics.csv` (one row per completed epoch) and
-`logs/<model>/summary.json` (final `epochs_run` and `best_epoch`).
+No run reached the cap, so the configured ceiling (50, identical in all
+configs) does not affect the results. Readers who want to verify may inspect
+`results/runs/<model>/metrics.csv` (one row per completed epoch) and
+`results/runs/<model>/summary.json` (final `epochs_run` and `best_epoch`);
+`scripts/collect_run_summaries.py` copies them there from the (gitignored)
+`logs/` directory, and `scripts/plot_val_curves.py` draws the val curves.
+
+![Validation IoU per epoch for all nine runs](docs/figures/val_curves.png)
+
+**Validation curves (`docs/figures/val_curves.png`).** On the fixed
+12-image Kitsap validation set, the CNNs' val IoU is highest in the first
+1–2 epochs of three runs (`best_epoch` = 1, 2, 1) and afterwards drifts down
+and oscillates between roughly 0.37 and 0.55 while the training loss keeps
+falling. SegFormer's val IoU stays in a 0.55–0.65 band. Because the val
+images are the same at every epoch, this is epoch-to-epoch instability of the
+CNN predictions on an unseen city (consistent with overfitting to Austin /
+Chicago), not sampling noise of the validation images. Consequences: (i) the
+CNN checkpoints that enter the comparison are early, arbitrary-looking
+picks (`best_epoch` 1–11), so part of the CNN seed-to-seed spread in §7.4 may
+come from *which* epoch was selected; (ii) selecting on all 36 val images
+would not by itself remove this. Untested remedies: lower learning rate,
+weight averaging (EMA/SWA), stronger colour augmentation, or averaging the
+last k epochs. This is an observation plus hypotheses, not a tested result.
+
+**Reproducibility check.** `unet_seed2024` was trained twice from scratch with
+the same config. The second run reproduced the first exactly: same early-stop epoch (11), same best epoch (1), same val IoU
+(0.5823 on the 12 training-time val images) and the same evaluation numbers
+(val 0.6248, holdout 0.5808). This is one run on one machine (same GPU and
+library versions), so it shows run-to-run determinism there, not
+cross-hardware reproducibility. The per-model evaluation of the extra seeds is
+in `results/extended/cnn_multiseed_eval.json`.
 
 ---
 
-### 7.1 Validation (Kitsap — used for model selection, 5,184 tiles)
+### 7.1 Validation (Kitsap — used for model selection, 5,184 tiles, seed 42)
 
 | Model | IoU | Dice | Boundary IoU | HD95 (px) | Precision | Recall | ms/tile |
 |---|---|---|---|---|---|---|---|
-| U-Net | 0.6043 | 0.6947 | 0.4011 | 122.66 | 0.8297 | 0.6823 | **14.16** |
-| U-Net++ | 0.6191 | 0.7108 | 0.4036 | 114.70 | 0.8522 | 0.6878 | **36.73** |
-| **SegFormer-B2** | **0.6878** | **0.7774** | **0.4208** | **72.81** | 0.8515 | **0.7713** | **31.69** |
+| U-Net | 0.6043 | 0.6947 | 0.4011 | 122.66 | 0.8297 | 0.6823 | 14.16 |
+| U-Net++ | 0.6191 | 0.7108 | 0.4036 | 114.70 | 0.8522 | 0.6878 | 36.73 |
+| **SegFormer-B2** | **0.6878** | **0.7774** | **0.4208** | **72.81** | 0.8515 | **0.7713** | 31.69 |
 
 > **Latency** is pure forward-pass (batch=1, 512×512, AMP off,
 > 10 warmup + 50 timed iterations, `torch.cuda.synchronize()` per iter,
@@ -277,7 +329,7 @@ actual per-run values. Readers who want to verify may inspect
 > is therefore higher (~25-30 ms for U-Net, ~14-17 ms for U-Net++,
 > ~14-19 ms for SegFormer).
 
-### 7.2 Cross-city Holdout (Vienna + Tyrol-W, ~10,368 tiles)
+### 7.2 Cross-city Holdout (Vienna + Tyrol-W, 10,368 tiles, seed 42)
 
 | Model | IoU | Dice | Boundary IoU | HD95 (px) | Precision | Recall |
 |---|---|---|---|---|---|---|
@@ -287,7 +339,7 @@ actual per-run values. Readers who want to verify may inspect
 
 ### 7.3 Statistical significance (paired bootstrap on holdout)
 
-Per-image IoU, 72 Vienna + Tyrol-W images, **paired** bootstrap (same
+Per-image IoU of the seed-42 checkpoints, 72 Vienna + Tyrol-W images, **paired** bootstrap (same
 resampling index vector for both models per iteration), 1000 resamples,
 α = 0.05.
 
@@ -301,7 +353,10 @@ individual images (not tiles), the CI reflects *image-to-image* variability,
 which is the relevant source of noise for a cross-city claim. The
 non-paired variant (which ignores the matched-pairs structure) would give a
 slightly wider, more conservative CI; the paired variant is standard for
-comparing two models on the same inputs.
+comparing two models on the same inputs. Caveat: the resampling treats the
+72 images as exchangeable, but they come from only two cities, so the interval
+does not capture city-to-city variability; "cross-city" here means two unseen
+cities.
 
 ---
 
@@ -318,6 +373,10 @@ keeping data, hyperparameters, and the validation subset fixed.
 | U-Net++ | 0.6168 ± 0.0167 | 0.6293 ± 0.0177 | 2.81% |
 | **SegFormer-B2** | **0.6853 ± 0.0106** | **0.7212 ± 0.0027** | **0.37%** |
 
+The per-seed numbers come from `python -m src.eval_multiseed`; mean, std and
+CV (std / mean) from `python scripts/aggregate_multiseed.py`
+(`results/extended/multiseed_summary.json`).
+
 **Per-seed holdout IoU:**
 
 | Seed | U-Net | U-Net++ | SegFormer |
@@ -329,19 +388,22 @@ keeping data, hyperparameters, and the validation subset fixed.
 
 **Key observations:**
 
-1. **SegFormer's advantage is seed-robust**: even the worst seed (2024,
-   val=0.674) beats both CNNs by >5 pt. Its holdout std (0.003) is
-   **~10x smaller** than the CNNs' (0.018–0.029) — caveat: 3 seeds only
+1. **SegFormer's advantage is seed-robust**: even its lowest holdout seed
+   (0.7186) is >7 pt above the best CNN seed (0.6486). Its holdout std (0.003)
+   comes from a min–max range roughly 6–11× narrower than the CNNs' — caveat: 3
+   seeds only.
 2. **CNN seed sensitivity is non-trivial**: U-Net's holdout IoU varies by
-   ±4.8% across seeds — enough to flip the impression from "clearly better
-   than U-Net++" (seed=123: 0.638) to "clearly worse" (seed=2024: 0.581).
-   **Single-seed CNN comparisons carry ±3 pt uncertainty on holdout.**
-3. **U-Net++ generalizes slightly better than U-Net** on holdout
-   (0.629 ± 0.018 vs 0.614 ± 0.029), despite being worse on validation —
-   a useful counter-example to "val is a reliable proxy".
-4. **The val↔holdout ordering is unstable across seeds** for U-Net:
-   seed=123: val ≈ holdout (0.639 vs 0.638); seed=2024: val > holdout
-   (0.625 vs 0.581). Kitsap val is a noisy proxy at the single-seed level.
+   about ±3 pt (1 SD; CV 4.8%) across seeds — enough to change its relation to
+   U-Net++ from slightly better (seed 123: +1.2 pt) to clearly worse (seed 2024:
+   -6.8 pt). **Single-seed CNN comparisons carry about ±3 pt uncertainty on
+   holdout.**
+3. **The two CNNs are not distinguishable with 3 seeds** (holdout 0.629 ± 0.018
+   vs 0.614 ± 0.029; val 0.617 ± 0.017 vs 0.623 ± 0.018): the order flips
+   between val and holdout, which says more about noise than about
+   generalization.
+4. **The val↔holdout relation is unstable across seeds** for U-Net: seed=123:
+   val ≈ holdout (0.639 vs 0.638); seed=2024: val > holdout (0.625 vs 0.581).
+   Kitsap val is a noisy proxy at the single-seed level.
 
 ---
 
@@ -355,7 +417,7 @@ the automatic mask generator with heuristic post-filtering (area in
 
 SegFormer-B2 was **re-evaluated on the identical 100 tiles** so that the
 two IoU numbers are directly comparable. U-Net and U-Net++ are omitted
-from this table for brevity; their full-holdout numbers appear in §7.1.
+from this table for brevity; their full-holdout numbers appear in §7.2.
 
 | Model | IoU (same 100 tiles) | Dice | Boundary IoU | HD95 (px) |
 |---|---|---|---|---|
@@ -367,7 +429,8 @@ from this table for brevity; their full-holdout numbers appear in §7.1.
 1. **SAM is ~4.5x worse than SegFormer** on the same 100 tiles
    (0.168 vs 0.758 IoU). This is a clear negative result in this
    configuration: zero-shot foundation models are **not competitive** for
-   building extraction without in-domain adaptation.
+   building extraction in this configuration (class-agnostic automatic mask
+   generation, no prompts or classifier).
 
 2. **Extreme per-tile instability** (std=0.189, larger than the mean of 0.168):
    some tiles reach IoU 0.47, others exactly 0.00. SAM segments *everything* -- trees,
@@ -376,7 +439,7 @@ from this table for brevity; their full-holdout numbers appear in §7.1.
 
 3. **The gap is large relative to sampling noise.** On 100 tiles, a normal-approximation
    95% CI for SAM's IoU (mean ± 1.96·se with se = std/√n) is **[0.131, 0.205]** -- the upper bound
-   is 4.6x below SegFormer's 0.758 on the same tiles. Even SAM's best tile (0.47) is far
+   is about 3.7x below SegFormer's 0.758 on the same tiles. Even SAM's best tile (0.47) is far
    below the mean of every trained model. Sampling variability cannot
    explain this gap.
 
@@ -393,22 +456,22 @@ results in `results/extended/sam_zeroshot.json`.
 
 ## 8. Ablations
 
-Two experiments on SegFormer-B2 (per-image IoU on holdout, 72 images):
+Two experiments built on the seed-42 SegFormer-B2 (per-image IoU on holdout, 72 images; single seed, no confidence intervals):
 
 1. **Uniform 3-model ensembling hurts (mildly).** IoU drops from **0.714**
    (SegFormer alone) to **0.671** (uniform average of U-Net + U-Net++ +
-   SegFormer sigmoids), a **-6.0%** relative drop. When one model dominates,
-   averaging dilutes its confident predictions at the decision boundary.
+   SegFormer sigmoids), a **-6.0%** relative drop. A plausible
+   but **untested** explanation: averaging with two much weaker models pulls
+   borderline pixels below the 0.5 threshold (weighted / CNN-only ensembles
+   were not run).
 
 2. **3-way flip TTA helps (mildly).** IoU rises from **0.714** (identity)
    to **0.729** (average of identity, h-flip, v-flip), a **+2.1%** gain.
-   On val, the gain is +1.3%.
+   On val, the gain is +1.3%. Single seed, no CI on this difference.
 
 **Take-away.** Neither ablation changes the ranking: SegFormer's individual
 prediction (IoU 0.714) beats the 3-model ensemble (IoU 0.671), and 3-way TTA
 is a small add-on (IoU 0.729) rather than a substitute for the model.
-
-Zero-shot SAM remains out of scope (see §7.5 and §13).
 
 Full analysis: [DETAILED_RESULTS.md](docs/DETAILED_RESULTS.md).
 
@@ -438,102 +501,137 @@ Three recurring failure modes across all three models:
 - **False positives on small vehicles** (cars, trucks on roads).
 - **False negatives on adjacent buildings** (rowhouses sharing walls; the model detects one and misses the other).
 
-Failures are **all-or-nothing, not partial**: worst-case tiles typically have IoU ~ 0.02 (complete misses). When the model misses a building, it misses the entire building.
+The worst-5 tiles per model are complete misses (IoU about 0.02). They are selected for low IoU, so they illustrate the failure modes rather than their frequency: only 19% (U-Net), 19% (U-Net++) and 33% (SegFormer) of tiles with buildings reach IoU >= 0.7, i.e. most tiles are partially segmented.
 
 SegFormer's worst-5 tiles on Kitsap validation:
 
 ![SegFormer failures](docs/figures/r6_failures_segformer.png)
 
-Six-category quantitative breakdown over 3,695 tiles: SegFormer almost halves
-FN-dominant failures (55% -> 33%) but doubles boundary-error tiles (7% -> 16%).
+Six-category quantitative breakdown over the 3,695 Kitsap val tiles that contain buildings (seed 42): compared with U-Net, SegFormer almost halves
+FN-dominant tiles (55% -> 33%) but doubles boundary-error tiles (7% -> 16%).
 
 Full table and per-tile analysis in [DETAILED_RESULTS.md §2](docs/DETAILED_RESULTS.md#2-quantitative-error-taxonomy-a4).
 
 ---
 
-﻿## 11. Reproducibility
+## 11. Reproducibility
 
 ### 11.1 Setup
 
-    # Windows
-    .\run.ps1 setup
-    # Linux / macOS
-    ./run.sh setup
+```powershell
+# Windows
+.\run.ps1 setup
+```
+```bash
+# Linux / macOS
+./run.sh setup
+```
 
 ### 11.2 Dry-run (no dataset needed)
 
-    .\run.ps1 train-dry
-    .\run.ps1 eval-dry
-    .\run.ps1 viz-dry
+```powershell
+.\run.ps1 train-dry
+.\run.ps1 eval-dry
+.\run.ps1 viz-dry
+```
 
 ### 11.3 Prepare the data
 
-1. Download Inria Aerial Image Labeling (see `data/README.md`).
-2. Place tiles under `data/raw/inria/train/{images,gt}/`.
-3. Build the holdout split:
+1. Download Inria Aerial Image Labeling (see `data/README.md`) and place the
+   labelled tiles under `data/raw/inria/train/{images,gt}/`.
+2. Build the holdout split (copies the 72 Vienna + Tyrol-W image+gt pairs into
+   `data/raw/inria/test_holdout/{images,gt}/`; nothing is removed from `train/`):
 
-    python scripts/prepare_holdout.py
+   ```
+   python scripts/prepare_holdout.py
+   ```
 
-   This copies the 72 Vienna + Tyrol-W image+gt pairs into
-   `data/raw/inria/test_holdout/{images,gt}/` (no files removed from
-   `train/`). Paths honor `cfg["data"]["root"]`, so `DATA_DIR` in
-   `.env` is respected.
+3. Pre-tile the training images (Austin + Chicago only):
+
+   ```
+   python -m src.prepare_tiles
+   ```
+
+City roles are enforced in code (`TRAIN_CITIES`, `VAL_CITY`, `HOLDOUT_CITIES`
+in `src/data.py`, mirrored by `train_cities` / `holdout_cities` in every
+config), not by the contents of `train/`. Vienna and Tyrol-W are excluded from
+training, pre-tiling and validation even while their files remain in `train/`;
+overlapping roles raise an error, and a stale `data/processed` tile set
+containing a holdout city is rejected. Paths honor `cfg["data"]["root"]`, so
+`DATA_DIR` in `.env` is respected.
 
 ### 11.4 Train (3 models x 3 seeds)
 
-    # seed=42 (default)
-    python -m src.train --config configs/unet.yaml
-    python -m src.train --config configs/unetpp.yaml
-    python -m src.train --config configs/segformer.yaml
+```
+# seed=42 (default)
+python -m src.train --config configs/unet.yaml
+python -m src.train --config configs/unetpp.yaml
+python -m src.train --config configs/segformer.yaml
 
-    # additional seeds for multi-seed analysis
-    python -m src.train --config configs/unet_seed123.yaml
-    python -m src.train --config configs/unet_seed2024.yaml
-    python -m src.train --config configs/unetpp_seed123.yaml
-    python -m src.train --config configs/unetpp_seed2024.yaml
-    python -m src.train --config configs/segformer_seed123.yaml
-    python -m src.train --config configs/segformer_seed2024.yaml
+# additional seeds for multi-seed analysis
+python -m src.train --config configs/unet_seed123.yaml
+python -m src.train --config configs/unet_seed2024.yaml
+python -m src.train --config configs/unetpp_seed123.yaml
+python -m src.train --config configs/unetpp_seed2024.yaml
+python -m src.train --config configs/segformer_seed123.yaml
+python -m src.train --config configs/segformer_seed2024.yaml
+```
 
 Every run stops by early stopping (patience 10 for CNNs, 12 for
-SegFormer). Actual per-run `epochs_run` and `best_epoch` are in §7.0.
+SegFormer). `train` refuses to start if a completed run with the same
+`model.name` already exists (it would otherwise resume it and overwrite
+`best.pt` and the logs); give new experiments a new `model.name`. Actual per-run `epochs_run` and `best_epoch` are in §7.0.
 
 ### 11.5 Evaluate (val + holdout)
 
-    # All checkpoints, both splits
-    python -m src.eval_cnn_multiseed
+```
+# All nine checkpoints (3 models x 3 seeds), val + holdout; saves after each model
+# and skips models already evaluated, so an interrupted run can be restarted
+python -m src.eval_multiseed
 
-    # One checkpoint at a time
-    python -m src.evaluate --checkpoint checkpoints/unet/best.pt --split val
-    python -m src.evaluate --checkpoint checkpoints/unet/best.pt --split holdout
+# Mean / std / CV tables for §7.4 -> results/extended/multiseed_summary.json|csv
+python scripts/aggregate_multiseed.py
+
+# One checkpoint at a time
+python -m src.evaluate --checkpoint checkpoints/unet/best.pt --split val
+python -m src.evaluate --checkpoint checkpoints/unet/best.pt --split holdout
+# add --no-persist to print metrics without appending to results/metrics.csv|json
+```
 
 ### 11.6 Extended analyses (R1-R7)
 
-    # val
-    python -m src.extended_eval --only r1,r2,r3,r7 --split val
-    python -m src.extended_eval --only r4 --models segformer --split val
-    python -m src.extended_eval --only r5 --split val
+```
+# val
+python -m src.extended_eval --only r1,r2,r3,r7 --split val
+python -m src.extended_eval --only r4 --models segformer --split val
+python -m src.extended_eval --only r5 --split val
 
-    # holdout (the reference numbers in §7.3 and §8)
-    python -m src.extended_eval --only r3 --split holdout
-    python -m src.extended_eval --only r4 --models segformer --split holdout
-    python -m src.extended_eval --only r5 --split holdout
+# holdout (the reference numbers in §7.3 and §8)
+python -m src.extended_eval --only r3 --split holdout
+python -m src.extended_eval --only r4 --models segformer --split holdout
+python -m src.extended_eval --only r5 --split holdout
+```
 
 ### 11.7 SAM, latency, FLOPs
 
-    # SAM ViT-B zero-shot + SegFormer on the same 100 holdout tiles
-    python -m src.measure_sam_and_compare
+```
+# SAM ViT-B zero-shot + SegFormer on the same 100 holdout tiles
+python -m src.measure_sam_and_compare
 
-    # Forward-pass latency (batch=1, 512x512, AMP off)
-    python -m src.benchmark_latency
+# Forward-pass latency (batch=1, 512x512, AMP off)
+python -m src.benchmark_latency
 
-    # FLOPs + peak memory (fvcore)
-    python -m src.measure_flops
+# FLOPs + peak memory (fvcore)
+python -m src.measure_flops
+```
 
 ### 11.8 Figures + tests
 
-    python -m src.make_figures
-    python -m src.error_analysis
-    python -m pytest tests/ -v
+```
+python -m src.make_figures
+python -m src.error_analysis
+python -m pytest tests/ -v
+```
 
 ### Hardware
 
@@ -549,44 +647,35 @@ All results on a single NVIDIA RTX 3060 Laptop (6 GB VRAM).
 | SAM 100-tile | ~7 min |
 | Latency benchmark | <1 min |
 
-> `results/metrics.csv` includes HD95 overhead per tile, so its `ms/tile`
-> column is higher than the pure forward-pass numbers in §7.1. Use
-> `results/extended/latency_benchmark.json` for compute-only latency.
-
 ## 12. Repository Structure
 
-    building-segmentation-benchmark/
-    |-- README.md
-    |-- LICENSE
-    |-- check_env.py            # environment sanity check
-    |-- requirements.txt
-    |-- run.ps1 / run.sh
-    |-- IDEAS.md
-    |-- docs/figures/          # README figures
-    |-- configs/               # YAML per model
-    |-- src/
-    |   |-- config.py                    # YAML + .env loader
-    |   |-- data.py                      # dataset, tiling, dataloader
-    |   |-- prepare_tiles.py             # pre-tile raw .tif -> 512 PNG
-    |   |-- models.py                    # model factory
-    |   |-- losses.py                    # BCE + Dice
-    |   |-- metrics.py                   # IoU / Dice / BoundaryIoU / P / R / HD95
-    |   |-- train.py                     # training loop (resume-safe)
-    |   |-- evaluate.py                  # checkpoint evaluation
-    |   |-- visualize.py                 # comparison + overlay figures
-    |   |-- extended_eval.py             # R1-R7 extended analyses
-    |   |-- error_analysis.py            # A4 error taxonomy
-    |   |-- make_figures.py              # README figures
-    |   |-- measure_flops.py             # FLOPs + peak memory (A2)
-    |   |-- measure_sam_and_compare.py   # SAM stats + same-tile comparison
-    |   |-- sam_zeroshot.py              # SAM ViT-B zero-shot eval
-    |   |-- benchmark_latency.py         # forward-pass latency benchmark
-    |   `-- eval_cnn_multiseed.py        # multi-seed eval helper
-    |-- tests/                 # 68 pytest tests
-    |-- results/               # tracked: metrics.csv, metrics.json, extended/
-    |-- data/                  # gitignored
-    |-- checkpoints/           # gitignored
-    `-- logs/                  # gitignored
+```
+building-segmentation-benchmark/
+|-- README.md, CHANGELOG.md, LICENSE, IDEAS.md
+|-- requirements.txt, check_env.py, run.ps1, run.sh, .gitattributes
+|-- configs/               # YAML per model and seed
+|-- src/
+|   |-- config.py                    # YAML + .env loader
+|   |-- data.py                      # dataset, tiling, city roles, dataloaders
+|   |-- prepare_tiles.py             # pre-tile raw .tif -> 512 PNG
+|   |-- models.py                    # model factory
+|   |-- losses.py                    # BCE + Dice
+|   |-- metrics.py                   # IoU / Dice / BoundaryIoU / P / R / HD95
+|   |-- train.py                     # training loop (resume-safe)
+|   |-- evaluate.py                  # checkpoint evaluation (val / test / holdout)
+|   |-- eval_multiseed.py            # all-seed evaluation (resumable)
+|   |-- extended_eval.py             # R1-R7 extended analyses
+|   |-- error_analysis.py            # A4 error taxonomy
+|   |-- visualize.py, make_figures.py
+|   |-- measure_flops.py, benchmark_latency.py
+|   |-- measure_sam_and_compare.py, sam_zeroshot.py
+|-- scripts/               # prepare_holdout, aggregate_multiseed, collect_run_summaries, plot_val_curves
+|-- tests/                 # 79 pytest tests (incl. split-leakage guards)
+|-- docs/                  # TECHNICAL_SUMMARY, DETAILED_RESULTS, split.md, splits/, figures/
+|-- results/               # tracked: metrics.csv/json, extended/, runs/
+|-- data/README.md         # data layout and download steps (data/ itself is gitignored)
+|-- checkpoints/, logs/    # gitignored
+```
 
 ---
 
@@ -596,108 +685,131 @@ All results on a single NVIDIA RTX 3060 Laptop (6 GB VRAM).
   Windows (GDAL/rasterio); we used the simpler `segment-anything` package with
   the ViT-B checkpoint instead. Full fine-tuning (LoRA or decoder) is not
   attempted — this would be a separate project (see `IDEAS.md`). Zero-shot SAM
-  reached 0.168 IoU (§7.5), consistent with the hypothesis that in-domain training is necessary.
+  reached 0.168 IoU (§7.5); because this baseline is deliberately weak
+  (see below), it is consistent with, but does not establish, that in-domain
+  training is necessary.
   The reported IoU is a **class-agnostic lower bound**: AMG
   produces masks for all objects (trees, cars, shadow edges) and our
   post-filter keeps a heuristic building-like subset. A tuned baseline
   (prompts from GT bounding boxes, or a lightweight classifier on
   top) would raise the SAM number and is left as future work.
-- **Single-GPU, three seeds** -- all models trained with 3 seeds (42, 123, 2024) on a single RTX 3060. Section 7.4 reports full multi-seed statistics; Section 7 keeps seed=42 values for backward compatibility with R1-R7 analyses.
+- **Single GPU, three seeds** — all models were trained with 3 seeds (42, 123, 2024) on one RTX 3060. §7.4 reports multi-seed statistics; the tables in §7.1–7.3 and the analyses in §8–10 use the seed-42 models.
+- **Two training cities, two holdout cities** — models are trained on Austin + Chicago only (not the usual five-city Inria training set), and "cross-city" generalization is measured on two unseen cities; image-level bootstrap intervals do not capture city-level variability.
+- **Non-standard primary metric** — per-tile mean IoU with empty-tile = 1 and double-counted overlaps (§6); it is not the Inria-standard global pixel IoU, and predictions use a fixed 0.5 threshold without full-image stitching.
+- **CNN val IoU on the unseen city is unstable across epochs** — best epochs of
+  1–2 in three CNN runs and large oscillations afterwards (§7.0); the
+  reported CNN checkpoints are therefore sensitive to which epoch is picked.
 - **Small in-sample test (R1)** — 5 images per city (Austin, Chicago).
   Indicative, not definitive.
 - **No multi-dataset comparison** — WHU Building (in `IDEAS.md`) not evaluated.
-- **No hyperparameter search** — same training hyperparameters across models,
-  with **one deliberate exception**: learning rate (1e-4 for CNNs, 5e-5 for
-  SegFormer; see §5). The LR difference is a standard transformer stability
-  requirement, not a per-model tune. Everything else (loss, optimizer, batch,
-  augmentation, early stopping) is identical. This is intentional: a
-  protocol-controlled comparison, not a SOTA chase.
-- **Boundary IoU** — max/erosion approximation with 5-pixel kernel
-  (torchmetrics-compatible). Finer metrics (trimap) not implemented.
+- **No hyperparameter search; settings are not identical across models** —
+  the learning rate is 1e-4 for the CNNs and 5e-5 for SegFormer (a common
+  convention for fine-tuning transformers, not tuned), the per-step batch /
+  gradient accumulation is 4×2 vs 2×4 (effective batch 8 for all), warmup is
+  1 vs 3 epochs and early-stopping patience 10 vs 12. Loss, optimizer and
+  augmentation are identical. A different learning rate could shift the
+  ranking; this is a default-settings comparison, not a SOTA chase.
+- **Boundary IoU** — erosion-based approximation with a 5-pixel kernel
+  (`src/metrics.py`). Finer metrics (trimap) not implemented.
 
 ---
 
-﻿## 14. Citation
+## 14. Citation
 
 If you use this benchmark, please cite the dataset, the model
 architectures, and the libraries.
 
 ### Dataset
-@inproceedings{maggiori2017inria,
-title = {Can Semantic Labeling Methods Generalize to Any City?
-The Inria Aerial Image Labeling Benchmark},
-author = {Maggiori, Emmanuel and Tarabalka, Yuliya and Charpiat, Guillaume
-and Alliez, Pierre},
-booktitle = {IEEE International Geoscience and Remote Sensing Symposium (IGARSS)},
-year = {2017}
-}
 
-text
+```bibtex
+@inproceedings{maggiori2017inria,
+  title     = {Can Semantic Labeling Methods Generalize to Any City?
+               The {Inria} Aerial Image Labeling Benchmark},
+  author    = {Maggiori, Emmanuel and Tarabalka, Yuliya and Charpiat, Guillaume
+               and Alliez, Pierre},
+  booktitle = {IEEE International Geoscience and Remote Sensing Symposium (IGARSS)},
+  year      = {2017}
+}
+```
 
 ### Model architectures
+
+```bibtex
 @inproceedings{ronneberger2015unet,
-title = {U-Net: Convolutional Networks for Biomedical Image Segmentation},
-author = {Ronneberger, Olaf and Fischer, Philipp and Brox, Thomas},
-booktitle = {International Conference on Medical Image Computing and
-Computer-Assisted Intervention (MICCAI)},
-year = {2015}
+  title     = {U-Net: Convolutional Networks for Biomedical Image Segmentation},
+  author    = {Ronneberger, Olaf and Fischer, Philipp and Brox, Thomas},
+  booktitle = {International Conference on Medical Image Computing and
+               Computer-Assisted Intervention (MICCAI)},
+  year      = {2015}
 }
 
 @inproceedings{zhou2018unetpp,
-title = {UNet++: A Nested U-Net Architecture for Medical Image Segmentation},
-author = {Zhou, Zongwei and Siddiquee, Md Mahfuzur Rahman and
-Tajbakhsh, Nima and Liang, Jianming},
-booktitle = {Deep Learning in Medical Image Analysis and Multimodal Learning
-for Clinical Decision Support (DLMIA)},
-year = {2018}
+  title     = {{UNet++}: A Nested U-Net Architecture for Medical Image Segmentation},
+  author    = {Zhou, Zongwei and Siddiquee, Md Mahfuzur Rahman and
+               Tajbakhsh, Nima and Liang, Jianming},
+  booktitle = {Deep Learning in Medical Image Analysis and Multimodal Learning
+               for Clinical Decision Support (DLMIA)},
+  year      = {2018}
 }
 
 @inproceedings{xie2021segformer,
-title = {SegFormer: Simple and Efficient Design for Semantic Segmentation
-with Transformers},
-author = {Xie, Enze and Wang, Wenhai and Yu, Zhiding and Anandkumar, Anima
-and Alvarez, Jose M. and Luo, Ping},
-booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
-year = {2021}
+  title     = {{SegFormer}: Simple and Efficient Design for Semantic Segmentation
+               with Transformers},
+  author    = {Xie, Enze and Wang, Wenhai and Yu, Zhiding and Anandkumar, Anima
+               and Alvarez, Jose M. and Luo, Ping},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2021}
 }
 
 @inproceedings{kirillov2023sam,
-title = {Segment Anything},
-author = {Kirillov, Alexander and Mintun, Eric and Ravi, Nikhila and
-Mao, Hanzi and Rolland, Chloe and Gustafson, Laura and
-Xiao, Tete and Whitehead, Spencer and Berg, Alexander C. and
-Lo, Wan-Yen and Doll{'a}r, Piotr and Girshick, Ross},
-booktitle = {IEEE/CVF International Conference on Computer Vision (ICCV)},
-year = {2023}
+  title     = {Segment Anything},
+  author    = {Kirillov, Alexander and Mintun, Eric and Ravi, Nikhila and
+               Mao, Hanzi and Rolland, Chloe and Gustafson, Laura and
+               Xiao, Tete and Whitehead, Spencer and Berg, Alexander C. and
+               Lo, Wan-Yen and Doll{\'a}r, Piotr and Girshick, Ross},
+  booktitle = {IEEE/CVF International Conference on Computer Vision (ICCV)},
+  year      = {2023}
 }
+```
 
-text
+### Metrics
+
+```bibtex
+@inproceedings{cheng2021boundaryiou,
+  title     = {Boundary {IoU}: Improving Object-Centric Image Segmentation Evaluation},
+  author    = {Cheng, Bowen and Girshick, Ross and Doll{\'a}r, Piotr and
+               Berg, Alexander C. and Kirillov, Alexander},
+  booktitle = {IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
+  year      = {2021}
+}
+```
 
 ### Libraries
+
+```bibtex
 @misc{smp_lib,
-title = {Segmentation Models PyTorch},
-author = {Iakubovskii, Pavel},
-year = {2019},
-url = {https://github.com/qubvel/segmentation_models.pytorch}
+  title  = {Segmentation Models {PyTorch}},
+  author = {Iakubovskii, Pavel},
+  year   = {2019},
+  url    = {https://github.com/qubvel/segmentation_models.pytorch}
 }
 
 @inproceedings{paszke2019pytorch,
-title = {PyTorch: An Imperative Style, High-Performance Deep Learning Library},
-author = {Paszke, Adam and Gross, Sam and Massa, Francisco and Lerer, Adam
-and Bradbury, James and Chanan, Gregory and Killeen, Trevor and
-Lin, Zeming and Gimelshein, Natalia and Antiga, Luca and others},
-booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
-year = {2019}
+  title     = {{PyTorch}: An Imperative Style, High-Performance Deep Learning Library},
+  author    = {Paszke, Adam and Gross, Sam and Massa, Francisco and Lerer, Adam
+               and Bradbury, James and Chanan, Gregory and Killeen, Trevor and
+               Lin, Zeming and Gimelshein, Natalia and Antiga, Luca and others},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2019}
 }
 
 @misc{timm_lib,
-title = {PyTorch Image Models (timm)},
-author = {Wightman, Ross},
-year = {2019},
-url = {https://github.com/huggingface/pytorch-image-models}
+  title  = {{PyTorch} Image Models ({timm})},
+  author = {Wightman, Ross},
+  year   = {2019},
+  url    = {https://github.com/huggingface/pytorch-image-models}
 }
-
-text
+```
 
 ## 15. License
 

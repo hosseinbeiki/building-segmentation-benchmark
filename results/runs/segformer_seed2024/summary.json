@@ -1,0 +1,12 @@
+{
+  "model": "segformer",
+  "params": 24722369,
+  "size_mb": 94.31,
+  "best_epoch": 11,
+  "best_metric": 0.6234518228361763,
+  "metric_name": "val_iou",
+  "device": "cuda",
+  "epochs_run": 23,
+  "checkpoints_dir": "E:\\Hossein\\Projects\\A2\\checkpoints\\segformer_seed2024",
+  "logs_dir": "E:\\Hossein\\Projects\\A2\\logs\\segformer_seed2024"
+}

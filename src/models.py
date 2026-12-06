@@ -1,4 +1,4 @@
-﻿"""Model factory.
+"""Model factory.
 
 Builds one of three trainable segmentation models from a YAML config:
 U-Net, U-Net++, SegFormer-B2.  SAM-Geo (zero-shot) is handled separately

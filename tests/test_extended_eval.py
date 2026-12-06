@@ -1,4 +1,4 @@
-﻿"""Tests for src/extended_eval.py: import + structural checks + tiny end-to-end."""
+"""Tests for src/extended_eval.py: import + structural checks + tiny end-to-end."""
 from pathlib import Path
 
 import pytest

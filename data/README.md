@@ -1,56 +1,28 @@
-﻿# Data
-## Expected layout
+# Data layout
 
-```
-data/
-|-- raw/
-|   |-- inria/                      # Inria Aerial Image Labeling
-|   |   |-- train/
-|   |   |   |-- images/             # 180 tiles, 5 cities
-|   |   |   `-- gt/
-|   |   |-- test/                   # official test (no public GT)
-|   |   |   `-- images/
-|   |   `-- test_holdout/           # cross-city holdout (Vienna + Tyrol-W)
-|   |       |-- images/             # 72 tiles (copied from train/)
-|   |       `-- gt/                 # 72 masks
-|-- processed/                      # cached 512x512 PNG tiles
-`-- splits/                         # spatial split manifests (tracked separately)
-```
+Data are **not** tracked (Inria is licensed; see `.gitignore`).
 
-## Source
+1. Download *Inria Aerial Image Labeling* (Maggiori et al., 2017). The results
+   in this repository were produced from the Hugging Face mirror
+   `blanchon/INRIA-Aerial-Image-Labeling`; the official source is
+   <https://project.inria.fr/aerialimagelabeling/>. Place the
+   180 labelled tiles under:
 
-- **Inria Aerial Image Labeling** - <https://project.inria.fr/aerialimagelabeling/>
-  (free registration for the official download; a HuggingFace mirror was
-  also used during development).
+       data/raw/inria/train/images/*.tif     # austin1.tif ... vienna36.tif
+       data/raw/inria/train/gt/*.tif
 
-## How `test_holdout/` is created
+2. Create the cross-city holdout (copies Vienna + Tyrol-W, 72 pairs):
 
-The official `train/` folder contains 5 cities:
-`austin`, `chicago`, `kitsap`, `tyrol-w`, `vienna`. This benchmark
-**reserves** `vienna` and `tyrol-w` as the cross-city holdout - they are
-copied (not moved) to `test_holdout/` by:
+       python scripts/prepare_holdout.py
 
-```
-python scripts/prepare_holdout.py
-```
+   which fills `data/raw/inria/test_holdout/{images,gt}/`.
 
-The remaining 3 cities (`austin`, `chicago`, `kitsap`) are split
-spatially: `kitsap` -> val, `austin + chicago` -> train. See
-`docs/split.md` for exact filenames.
+3. Pre-tile the training images (Austin + Chicago only):
 
-> `prepare_holdout.py` resolves source and destination paths from the
-> top-level config (`cfg["data"]["root"]`), so `DATA_DIR` in `.env` is
-> respected.
+       python -m src.prepare_tiles
 
-## Processed tiles
+City roles (train = Austin, Chicago; val = Kitsap; holdout = Vienna, Tyrol-W)
+are enforced in code (`src/data.py`) and in every config, **not** by the
+physical contents of `train/`. See `docs/split.md`.
 
-`data/processed/inria/train/{images,gt}/*.png` are 512x512 tiles (stride
-512, no overlap) produced by:
-
-```
-python -m src.prepare_tiles
-```
-
-The training loop auto-detects these and uses them (about 100x faster
-than re-decoding 5000x5000 `.tif` files). If missing, training falls
-back to raw `.tif` with random crops - slower but functionally identical.
+`DATA_DIR` in `.env` relocates everything under `data/`.

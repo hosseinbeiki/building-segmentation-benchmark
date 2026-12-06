@@ -1,4 +1,4 @@
-﻿"""Measure FLOPs and peak GPU memory for all three models.
+"""Measure FLOPs and peak GPU memory for all three models.
 
 A2 deliverable: complements params/size with compute cost.
 

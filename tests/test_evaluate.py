@@ -1,4 +1,4 @@
-﻿"""Smoke tests for src/evaluate.py (no real training)."""
+"""Smoke tests for src/evaluate.py (no real training)."""
 from pathlib import Path
 
 import pytest

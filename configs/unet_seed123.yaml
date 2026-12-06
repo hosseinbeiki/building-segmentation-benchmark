@@ -1,4 +1,4 @@
-﻿# U-Net baseline with ResNet-34 backbone (ImageNet pretrained).
+# U-Net baseline with ResNet-34 backbone (ImageNet pretrained).
 # Tuned for 6 GB VRAM + Windows (num_workers=2).
 
 model:
@@ -35,6 +35,8 @@ data:
   inference_overlap: 64
   val_fraction: 0.20
   val_city: kitsap
+  train_cities: [austin, chicago]      # enforced in src/data.py; see docs/split.md
+  holdout_cities: [vienna, tyrol-w]    # never used for training or model selection
   max_val_images: 12    # use 12 random kitsap images for faster val
   augmentation:
     hflip: 0.5

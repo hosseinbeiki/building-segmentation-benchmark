@@ -1,4 +1,4 @@
-﻿"""Training entry point for U-Net, U-Net++, and SegFormer.
+"""Training entry point for U-Net, U-Net++, and SegFormer.
 
 Examples
 --------
@@ -221,6 +221,18 @@ def fit(cfg: dict, device: torch.device, max_epochs: int | None = None) -> dict:
         ckpt_dir_early = Path(cfg.get("output", {}).get("checkpoints_dir", "checkpoints"))
         if not ckpt_dir_early.is_absolute():
             ckpt_dir_early = repo_root() / ckpt_dir_early
+        log_dir_early = Path(cfg.get("output", {}).get("logs_dir", "logs"))
+        if not log_dir_early.is_absolute():
+            log_dir_early = repo_root() / log_dir_early
+        if (log_dir_early / "summary.json").exists():
+            raise RuntimeError(
+                f"A COMPLETED run already exists for '{cfg['model']['name']}' "
+                f"({log_dir_early / 'summary.json'}). Resuming would continue it and "
+                f"overwrite best.pt / metrics.csv. For a new experiment give it a new "
+                f"`model.name` (checkpoint and log dirs derive from it); to deliberately "
+                f"retrain, delete the old checkpoint and log dirs or set training.resume: false "
+                f"after backing them up."
+            )
         resume_epoch, best_metric_from_ckpt, best_epoch_from_ckpt = _try_resume(
             model, optimizer, scheduler, scaler, ckpt_dir_early
         )
@@ -242,8 +254,11 @@ def fit(cfg: dict, device: torch.device, max_epochs: int | None = None) -> dict:
         "val_iou", "val_dice", "val_precision", "val_recall", "val_boundary_iou",
         "epoch_time_s", "best_so_far",
     ]
-    with metrics_csv.open("w", newline="", encoding="utf-8") as f:
-        csv.DictWriter(f, fieldnames=fieldnames).writeheader()
+    if resume_epoch > 0 and metrics_csv.exists():
+        pass  # resuming an interrupted run: keep the history already logged
+    else:
+        with metrics_csv.open("w", newline="", encoding="utf-8") as f:
+            csv.DictWriter(f, fieldnames=fieldnames).writeheader()
 
     # --- Early stopping ---
     es_cfg = train_cfg.get("early_stopping", {}) or {}
@@ -393,6 +408,7 @@ def _build_dry_run_config() -> dict:
             "grad_accum_steps": 1,
             "early_stopping": {"patience": 10, "monitor": "val_iou", "mode": "max"},
             "seed": 42,
+            "resume": False,
         },
         "data": {
             "dataset": "inria",

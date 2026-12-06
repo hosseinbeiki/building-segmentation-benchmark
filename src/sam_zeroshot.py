@@ -1,4 +1,4 @@
-﻿"""SAM zero-shot evaluation on building extraction.
+"""SAM zero-shot evaluation on building extraction.
 
 Approach
 --------

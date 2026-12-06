@@ -1,0 +1,12 @@
+# Normalise line endings so scripts work on Linux/macOS and Windows alike.
+* text=auto eol=lf
+*.sh  text eol=lf
+*.py  text eol=lf
+*.md  text eol=lf
+*.yaml text eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.jpg binary
+*.tif binary
+*.tiff binary
+*.pt  binary

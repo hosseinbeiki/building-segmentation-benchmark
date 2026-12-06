@@ -1,4 +1,4 @@
-﻿"""Tests for src/losses.py."""
+"""Tests for src/losses.py."""
 import pytest
 import torch
 

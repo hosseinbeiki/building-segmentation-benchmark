@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env bash
+#!/usr/bin/env bash
 # Cross-platform entry point (Linux/macOS) for building-segmentation-benchmark.
 #
 # Usage:

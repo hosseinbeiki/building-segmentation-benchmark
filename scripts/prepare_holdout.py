@@ -1,4 +1,4 @@
-﻿"""Prepare the cross-city holdout split (Vienna + Tyrol-W).
+"""Prepare the cross-city holdout split (Vienna + Tyrol-W).
 
 The official Inria `train/` folder contains 180 tiles from 5 cities:
 austin, chicago, kitsap, tyrol-w, vienna. This benchmark reserves
@@ -12,10 +12,11 @@ This script:
      or `tyrol-w` into `data/raw/inria/test_holdout/{images,gt}/`.
   3. Prints a summary: how many files copied, how many skipped.
 
-The original `train/` folder is left unchanged, so anyone who runs the
-main training pipeline before this script will train on the full 5-city
-set — this script is the *deliberate* step that creates the held-out
-split. Run it ONCE before evaluation.
+The original `train/` folder is left unchanged. This is safe: the split is
+enforced in code (`TRAIN_CITIES` / `HOLDOUT_CITIES` in `src/data.py`, plus
+`train_cities` / `holdout_cities` in every config), so Vienna and Tyrol-W are
+excluded from training, pre-tiling and validation even while their files still
+sit in `train/`. Run this script ONCE before holdout evaluation.
 
 Usage:
 
@@ -29,7 +30,11 @@ import shutil
 import sys
 from pathlib import Path
 
-HOLDOUT_CITIES = ("vienna", "tyrol-w")
+try:  # single source of truth: src/data.py
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from src.data import HOLDOUT_CITIES  # noqa: E402
+except Exception:  # torch may be missing when only preparing files
+    HOLDOUT_CITIES = ("vienna", "tyrol-w")
 
 
 def _is_holdout_file(stem: str) -> bool:
@@ -62,9 +67,8 @@ def prepare(source: Path, dest: Path, dry_run: bool = False) -> int:
         )
         if existing_holdout >= 60:  # threshold: at least 60 of 72 possible
             print(f"Already prepared: {dest} contains {existing_holdout} images.")
-            print(f"  Source folder {train_images} no longer has Vienna+Tyrol-W tiles.")
-            print("  This is the expected state for a fresh clone where the")
-            print("  maintainer already ran this script once.")
+            print(f"  Source folder {train_images} has no Vienna+Tyrol-W tiles (already moved).")
+            print("  Nothing to do: the holdout folder is populated.")
             return 0
         print(f"WARNING: no files matching {HOLDOUT_CITIES} found in {train_images}", file=sys.stderr)
         print("   Neither train/ has the holdout tiles nor is test_holdout/ populated.", file=sys.stderr)

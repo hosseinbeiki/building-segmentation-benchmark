@@ -1,4 +1,4 @@
-﻿"""Losses for binary building segmentation."""
+"""Losses for binary building segmentation."""
 from __future__ import annotations
 
 import torch

@@ -1,4 +1,4 @@
-﻿"""Evaluate a trained checkpoint on a split and persist metrics.
+"""Evaluate a trained checkpoint on a split and persist metrics.
 
 Examples
 --------
@@ -221,7 +221,10 @@ def main() -> None:
     parser.add_argument("--config", type=str, default=None,
                         help="YAML config (only used if --checkpoint's cfg has no data section).")
     parser.add_argument("--checkpoint", type=str, default=None, help="Path to .pt file.")
-    parser.add_argument("--split", choices=("val", "test"), default="val")
+    parser.add_argument("--split", choices=("val", "test", "holdout"), default="val",
+                        help="val = Kitsap; holdout = Vienna + Tyrol-W (data/raw/inria/test_holdout).")
+    parser.add_argument("--no-persist", action="store_true",
+                        help="Print metrics only; do not append to results/metrics.csv|json.")
     parser.add_argument("--device", type=str, default=None, help="cuda|cpu (auto).")
     parser.add_argument("--dry-run", action="store_true",
                         help="Evaluate the dry-run checkpoint on synthetic data.")
@@ -247,15 +250,38 @@ def main() -> None:
     if "data" not in cfg:
         parser.error("No 'data' section in checkpoint or --config.")
 
-    loaders = build_dataloaders(cfg)
-    loader = loaders[args.split]
-    if loader is None:
-        parser.error(f"No '{args.split}' split available (missing samples).")
+    if args.split == "holdout":
+        from torch.utils.data import DataLoader
 
-    metrics = evaluate_checkpoint(model, loader, device, split=args.split)
+        from .data import InriaTiledDataset, list_holdout_samples
+
+        data_cfg = cfg["data"]
+        root = Path(data_cfg["root"])
+        if not root.is_absolute():
+            root = repo_root() / root
+        ds = InriaTiledDataset(
+            list_holdout_samples(root),
+            tile_size=int(data_cfg.get("tile_size", 512)),
+            overlap=int(data_cfg.get("inference_overlap", 64)),
+        )
+        loader = DataLoader(ds, batch_size=4, shuffle=False, num_workers=0)
+        split_label = "test_holdout"
+    else:
+        loaders = build_dataloaders(cfg)
+        loader = loaders[args.split]
+        split_label = args.split
+        if loader is None:
+            parser.error(f"No '{args.split}' split available (missing samples).")
+
+    metrics = evaluate_checkpoint(model, loader, device, split=split_label)
     metrics["model"] = cfg["model"]["name"]
+    if args.no_persist:
+        print(f"[eval] model={metrics['model']} split={split_label} n={metrics['n_tiles']} "
+              f"IoU={metrics['iou']:.4f} Dice={metrics['dice']:.4f} "
+              f"BoundaryIoU={metrics['boundary_iou']:.4f} (not persisted)")
+        return
     csv_path, json_path = persist(metrics, model, Path(args.checkpoint))
-    print(f"[eval] model={metrics['model']} split={args.split} n={metrics['n_tiles']} "
+    print(f"[eval] model={metrics['model']} split={split_label} n={metrics['n_tiles']} "
           f"IoU={metrics['iou']:.4f} Dice={metrics['dice']:.4f} "
           f"BoundaryIoU={metrics['boundary_iou']:.4f} "
           f"{metrics['inference_ms_per_tile']:.2f} ms/tile")

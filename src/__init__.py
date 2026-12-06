@@ -1,4 +1,4 @@
-﻿"""Building segmentation benchmark package.
+"""Building segmentation benchmark package.
 
 Entry-point modules (``train``, ``evaluate``, ``visualize``, ``sam_zeroshot``)
 are intentionally NOT re-exported here to avoid import side-effects when

@@ -1,4 +1,4 @@
-﻿"""Tests for src/visualize.py (rendering helpers + end-to-end dry-run)."""
+"""Tests for src/visualize.py (rendering helpers + end-to-end dry-run)."""
 from pathlib import Path
 
 import pytest

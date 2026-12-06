@@ -1,0 +1,10 @@
+run,model,epochs_run,best_epoch,best_metric,metric_name
+segformer,segformer,28,16,0.6398309735878784,val_iou
+segformer_seed123,segformer,17,5,0.6468697356327472,val_iou
+segformer_seed2024,segformer,23,11,0.6234518228361763,val_iou
+unet,unet,21,11,0.5444685192786791,val_iou
+unet_seed123,unet_seed123,19,9,0.5788677918953234,val_iou
+unet_seed2024,unet_seed2024,11,1,0.5823123365300018,val_iou
+unetpp,unetpp,12,2,0.572920135912244,val_iou
+unetpp_seed123,unetpp_seed123,11,1,0.5795701408728577,val_iou
+unetpp_seed2024,unetpp_seed2024,19,9,0.5541797078783728,val_iou

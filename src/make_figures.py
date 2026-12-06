@@ -1,4 +1,4 @@
-﻿"""Generate final README figures (D4 + error analysis + extended plots)."""
+"""Generate final README figures (D4 + error analysis + extended plots)."""
 from __future__ import annotations
 
 import csv

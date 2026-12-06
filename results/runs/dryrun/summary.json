@@ -1,0 +1,12 @@
+{
+  "model": "unet_dryrun",
+  "params": 14328209,
+  "size_mb": 54.66,
+  "best_epoch": 2,
+  "best_metric": 0.3693164024088118,
+  "metric_name": "val_iou",
+  "device": "cuda",
+  "epochs_run": 2,
+  "checkpoints_dir": "E:\\Hossein\\Projects\\A2\\checkpoints\\dryrun",
+  "logs_dir": "E:\\Hossein\\Projects\\A2\\logs\\dryrun"
+}

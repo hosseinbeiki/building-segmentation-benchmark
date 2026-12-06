@@ -1,4 +1,4 @@
-﻿"""Quantitative error analysis (A4).
+"""Quantitative error analysis (A4).
 
 Classifies each val tile into one of:
     well_segmented, small_object_failure, fp_dominant,

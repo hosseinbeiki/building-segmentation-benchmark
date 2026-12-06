@@ -69,11 +69,12 @@ function (`tp/fp/fn` summed per source image, then averaged).
 | SegFormer alone (identity) | **0.7137** | — |
 | Uniform 3-model ensemble (U-Net + U-Net++ + SegFormer) | 0.6705 | **−6.0%** |
 
-Uniform ensembling reduces IoU by 6.0% (relative). When one model dominates,
-averaging its confident probability map with weaker CNN probability maps
-shifts borderline pixels below the 0.5 threshold — mostly in favour of the
-weaker members. A weighted ensemble (e.g. 0.8·SegFormer + 0.1·U-Net + 0.1·
-U-Net++) is a natural follow-up and is recorded in `IDEAS.md`; uniform
+Uniform ensembling reduces IoU by 6.0% (relative). A plausible but untested
+explanation: averaging SegFormer's confident probability map with those of
+two CNNs that are ~0.13 IoU weaker moves borderline pixels below the 0.5
+threshold. A weighted ensemble (e.g. 0.8·SegFormer + 0.1·U-Net + 0.1·
+U-Net++) or a CNN-only ensemble would test this and is recorded in
+`IDEAS.md`; uniform
 ensembling is reported because it is the parameter-free baseline.
 
 Source: `results/extended/r5_ensemble_holdout.csv` (per-image).
@@ -94,8 +95,10 @@ delta is directly interpretable.
 
 Averaging the three flip views **improves** IoU by 2.1% (relative), a small
 but consistent gain. The model was trained with flip augmentation, so the
-three predictions are highly correlated; nonetheless, averaging reduces
-flip-induced boundary jitter. On Kitsap val the same setup gives +1.3%.
+three predictions are highly correlated. The +1.5 pt difference is from one
+seed and has no confidence interval, so it is best read as "TTA does not
+hurt and may help slightly"; the mechanism was not investigated. On Kitsap
+val the same setup gives +1.3%.
 
 Source: `results/extended/r4_tta_holdout.csv` (per-image).
 Earlier notes that quoted −5.8% were an artifact of comparing TTA per-image

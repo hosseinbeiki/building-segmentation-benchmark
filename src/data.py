@@ -1,4 +1,4 @@
-﻿"""Dataset, tiling, and dataloaders for Inria Aerial Image Labeling.
+"""Dataset, tiling, and dataloaders for Inria Aerial Image Labeling.
 
 Expected directory layout (see data/README.md)::
 
@@ -17,7 +17,7 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
+from typing import Iterable, Optional
 
 import numpy as np
 import torch
@@ -25,6 +25,13 @@ from PIL import Image
 from torch.utils.data import DataLoader, Dataset
 
 INRIA_CITIES: tuple[str, ...] = ("austin", "chicago", "kitsap", "tyrol-w", "vienna")
+
+# Fixed city roles (see docs/split.md). These are enforced in code, not by the
+# physical layout of the data directory: whatever sits in ``train/`` on disk,
+# Vienna and Tyrol-W can never be used for training or for model selection.
+TRAIN_CITIES: tuple[str, ...] = ("austin", "chicago")
+VAL_CITY: str = "kitsap"
+HOLDOUT_CITIES: tuple[str, ...] = ("vienna", "tyrol-w")
 IMAGE_EXTS: frozenset[str] = frozenset({".tif", ".tiff", ".png", ".jpg", ".jpeg"})
 
 
@@ -78,14 +85,110 @@ def list_inria_samples(root: Path, split: str, require_masks: bool = True) -> li
     return samples
 
 
+def check_city_roles(
+    train_cities: Iterable[str],
+    val_city: str,
+    holdout_cities: Iterable[str],
+) -> None:
+    """Raise ``ValueError`` unless train, val and holdout city sets are disjoint."""
+    train_set, holdout_set = set(train_cities), set(holdout_cities)
+    clashes = []
+    if train_set & holdout_set:
+        clashes.append(f"train/holdout overlap: {sorted(train_set & holdout_set)}")
+    if val_city in holdout_set:
+        clashes.append(f"val city '{val_city}' is a holdout city")
+    if val_city in train_set:
+        clashes.append(f"val city '{val_city}' is also a train city")
+    if clashes:
+        raise ValueError("Invalid city roles: " + "; ".join(clashes))
+
+
 def spatial_split_by_city(
     samples: list[InriaSample],
-    val_city: str = "kitsap",
+    val_city: str = VAL_CITY,
+    train_cities: Optional[Iterable[str]] = TRAIN_CITIES,
+    holdout_cities: Iterable[str] = HOLDOUT_CITIES,
 ) -> tuple[list[InriaSample], list[InriaSample]]:
-    """Split by city: ``val`` = all samples of ``val_city``; ``train`` = the rest."""
-    train = [s for s in samples if s.city != val_city]
+    """Split by city with an explicit allow-list.
+
+    * ``val``   = all samples of ``val_city``;
+    * ``train`` = samples whose city is in ``train_cities``
+      (``None`` means: every city that is neither ``val_city`` nor holdout);
+    * samples of ``holdout_cities`` are never returned in either list, even if
+      they are physically present in the ``train/`` directory.
+
+    The three city sets must be disjoint (``ValueError`` otherwise), and the
+    returned lists are re-checked so that no holdout city can leak through.
+    """
+    holdout = tuple(holdout_cities)
+    train_allow = None if train_cities is None else tuple(train_cities)
+    check_city_roles(train_allow or (), val_city, holdout)
+
+    train = [
+        s for s in samples
+        if s.city not in holdout
+        and s.city != val_city
+        and (train_allow is None or s.city in train_allow)
+    ]
     val = [s for s in samples if s.city == val_city]
+
+    leaked = {s.city for s in train + val} & set(holdout)
+    assert not leaked, f"Holdout cities leaked into train/val: {sorted(leaked)}"
+    assert not ({s.image_path.stem for s in train} & {s.image_path.stem for s in val}), \
+        "Train and val share images."
     return train, val
+
+
+def list_holdout_samples(root: Path) -> list[InriaSample]:
+    """Samples of the cross-city holdout (``<root>/test_holdout/{images,gt}``).
+
+    Created by ``scripts/prepare_holdout.py``. Only Vienna / Tyrol-W images
+    are accepted (``ValueError`` otherwise).
+    """
+    ho = Path(root) / "test_holdout"
+    img_dir, gt_dir = ho / "images", ho / "gt"
+    if not img_dir.exists() or not gt_dir.exists():
+        raise FileNotFoundError(
+            f"{ho} not found. Run `python scripts/prepare_holdout.py` first."
+        )
+    gts = {p.name: p for p in gt_dir.glob("*.tif")}
+    samples = []
+    for ip in sorted(img_dir.glob("*.tif")):
+        if ip.name not in gts:
+            continue
+        stem = ip.stem.lower()
+        city = next((c for c in HOLDOUT_CITIES if stem.startswith(c)), None)
+        if city is None:
+            raise ValueError(f"{ip.name} is not from a holdout city {HOLDOUT_CITIES}.")
+        samples.append(InriaSample(image_path=ip, mask_path=gts[ip.name], city=city))
+    if not samples:
+        raise FileNotFoundError(f"No image/gt pairs found in {ho}.")
+    return samples
+
+
+def verify_pretiled_cities(tile_root: Path, allowed_cities: Iterable[str]) -> None:
+    """Fail loudly if a pre-tiled train set contains tiles from a disallowed city.
+
+    Guards against stale ``data/processed`` directories created by an earlier
+    (leaky) run: ``manifest.json`` records the source city of every tile.
+    """
+    manifest_path = Path(tile_root) / "manifest.json"
+    if not manifest_path.exists():
+        raise FileNotFoundError(
+            f"{manifest_path} missing - cannot verify which cities the pre-tiled "
+            f"train set contains. Re-run `python -m src.prepare_tiles`."
+        )
+    import json as _json
+
+    manifest = _json.loads(manifest_path.read_text(encoding="utf-8"))
+    found = {m.get("city", "unknown") for m in manifest.values()}
+    bad = found - set(allowed_cities)
+    if bad:
+        raise RuntimeError(
+            f"Pre-tiled train set in {tile_root} contains disallowed cities {sorted(bad)} "
+            f"(allowed: {sorted(set(allowed_cities))}). Delete it and re-run "
+            f"`python -m src.prepare_tiles`."
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -365,8 +468,15 @@ def build_dataloaders(cfg: dict, val_city: Optional[str] = None) -> dict:
             f"Download Inria or run make_synthetic_inria() for a smoke test."
         )
 
-    val_city = val_city or data_cfg.get("val_city", "kitsap")
-    train_split, val_split = spatial_split_by_city(train_samples, val_city=val_city)
+    val_city = val_city or data_cfg.get("val_city", VAL_CITY)
+    train_cities = tuple(data_cfg.get("train_cities", TRAIN_CITIES))
+    holdout_cities = tuple(data_cfg.get("holdout_cities", HOLDOUT_CITIES))
+    train_split, val_split = spatial_split_by_city(
+        train_samples,
+        val_city=val_city,
+        train_cities=train_cities,
+        holdout_cities=holdout_cities,
+    )
     if not train_split or not val_split:
         raise RuntimeError(
             f"Spatial split failed: {len(train_split)} train / {len(val_split)} val. "
@@ -385,6 +495,7 @@ def build_dataloaders(cfg: dict, val_city: Optional[str] = None) -> dict:
     if (processed_root / "images").exists():
         n_tiles = len(list((processed_root / "images").glob("*.png")))
         if n_tiles > 0:
+            verify_pretiled_cities(processed_root, train_cities)
             print(f"[data] Using PRE-TILED train set ({n_tiles} tiles).")
             train_ds = InriaPreTiledTrainDataset(processed_root, seed=seed, aug_cfg=aug)
         else:
@@ -399,8 +510,9 @@ def build_dataloaders(cfg: dict, val_city: Optional[str] = None) -> dict:
     if max_val > 0 and len(val_split) > max_val:
         import random as _random
         rng_v = _random.Random(42)  # fixed for multi-seed fairness
+        n_val_total = len(val_split)
         val_split = rng_v.sample(val_split, max_val)
-        print(f"[data] Val subsampled to {max_val} images (from {len(val_split)+max_val} total).")
+        print(f"[data] Val subsampled to {max_val} images (from {n_val_total} total).")
     val_ds = InriaTiledDataset(val_split, tile_size=ts, overlap=overlap)
     test_ds = InriaTiledDataset(test_samples, tile_size=ts, overlap=overlap) if test_samples else None
 

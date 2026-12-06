@@ -1,4 +1,4 @@
-﻿"""Render comparison figures for the README (deliverable D4).
+"""Render comparison figures for the README (deliverable D4).
 
 Three panels per figure:
     [ input image | ground truth | prediction ]

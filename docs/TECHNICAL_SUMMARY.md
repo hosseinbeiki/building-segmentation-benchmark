@@ -40,16 +40,17 @@ SegFormer-B2's advantage over both CNNs is statistically significant under
   validation. **This is the true out-of-sample test.**
 
 Exact filenames in `docs/split.md` and `docs/splits/`. One training image
-(`austin4.tif`) was excluded after 3 failed download attempts (see
-`docs/split.md`).
+(`austin4.tif`) was excluded because three download attempts from the Hugging
+Face mirror stopped at about 40 of ~71 MB (see `docs/split.md`).
 
 ## Metric conventions
 
 Two IoU variants are used and always reported explicitly:
 
-- **Per-tile IoU** (mean over 10,368 tiles). Tile-level quality; standard in segmentation
-  benchmarks. Used for
-  primary model comparison.
+- **Per-tile IoU** (mean over 10,368 tiles). Tile-level quality, with the convention
+  that a tile with no GT building and no prediction scores 1.0. This is **not**
+  the Inria-standard global pixel IoU, so values are not comparable to
+  published Inria numbers. Used for primary model comparison here.
 - **Per-image IoU** (aggregate tp/fp/fn per source image, then mean over 72).
   Avoids double-counting the 64-px tile overlap. Used for ablation studies
   (TTA, ensemble, paired bootstrap) so that every baseline and every
@@ -91,7 +92,7 @@ doubles boundary errors — consistent with a coarser final-resolution head.
 ### 3. SegFormer's seed stability is much tighter than the CNNs' on holdout
 
 Across 3 seeds, SegFormer's holdout IoU spans **[0.719, 0.724]** (range
-0.005); U-Net's spans **[0.581, 0.638]** (range 0.057) — a 10× wider range.
+0.005); U-Net's spans **[0.581, 0.638]** (range 0.057) — a 10× wider range (3 seeds only; indicative).
 A single-seed CNN run carries up to ±3 pt uncertainty on cross-city
 generalization. *(Caveat: 3 seeds is a small sample; treat as indicative,
 not precise.)*
@@ -143,8 +144,9 @@ higher than 25.2 G — though likely still below U-Net++.*
   baseline (prompts from GT boxes, or a lightweight classifier on top)
   would raise this number and is future work (`IDEAS.md`).
 - **Multi-seed scope**: all three trainable models got 3 seeds; see §7.4 in
-  README. SegFormer's holdout range (0.005) is ~10× narrower than the
-  CNNs' (0.018–0.057).
+  README. SegFormer's holdout range (0.005) is roughly 6–11× narrower than the
+  CNNs' (0.035–0.057); the CNN spread may be partly caused by early-peaking
+  checkpoint selection (README §7.0).
 - **WHU Building cross-dataset test**: not evaluated (bandwidth).
 - **No hyperparameter search**: intentional — protocol-controlled
   comparison, not SOTA chasing. LR is set per architecture at standard
@@ -156,7 +158,7 @@ higher than 25.2 G — though likely still below U-Net++.*
 
 ## Reproducibility
 
-- **68 pytest tests**, all passing.
+- **79 pytest tests** (68 earlier + 11 added in the latest revisions: split-leakage, holdout loader, dry-run no-resume, multi-seed aggregation).
 - **`run.ps1` / `run.sh`** wrappers for setup / train / eval / viz.
 - **`python -m src.train --dry-run`**: 2-epoch smoke test on synthetic data
   (no dataset download required).
@@ -172,4 +174,4 @@ higher than 25.2 G — though likely still below U-Net++.*
 - Figures: `docs/figures/` (8 PNGs)
 - Code: `src/` (17 modules)
 - Results: `results/` (metrics.csv, extended/*.json)
-- Tests: `tests/` (68 tests)
+- Tests: `tests/` (79 tests)

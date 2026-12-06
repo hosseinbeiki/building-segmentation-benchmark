@@ -1,4 +1,4 @@
-﻿"""Unit tests for src/data.py using the synthetic Inria generator."""
+"""Unit tests for src/data.py using the synthetic Inria generator."""
 import random
 
 import numpy as np
@@ -16,6 +16,11 @@ from src.data import (
     make_synthetic_inria,
     sliding_window_tiles,
     spatial_split_by_city,
+    HOLDOUT_CITIES,
+    TRAIN_CITIES,
+    check_city_roles,
+    verify_pretiled_cities,
+    list_holdout_samples,
 )
 
 
@@ -60,7 +65,9 @@ def test_synthetic_generator_and_split(tmp_path):
     cities = {s.city for s in samples}
     assert "kitsap" in cities
     train, val = spatial_split_by_city(samples, val_city="kitsap")
-    assert len(val) == 1 and len(train) == 4
+    # austin + chicago train, kitsap val; vienna + tyrol-w are holdout -> excluded
+    assert len(val) == 1 and len(train) == 2
+    assert {s.city for s in train} == {"austin", "chicago"}
 
 
 def test_train_dataset_returns_correct_tensors(tmp_path):
@@ -100,3 +107,78 @@ def test_tiled_dataset_without_masks(tmp_path):
     ds = InriaTiledDataset(samples, tile_size=256, overlap=32)
     img, mask, meta = ds[0]
     assert mask.sum().item() == 0.0
+
+
+# ---------------------------------------------------------------------------
+# Leakage guards: holdout cities must never reach train/val
+# ---------------------------------------------------------------------------
+
+def _fake_samples(cities):
+    from pathlib import Path
+    from src.data import InriaSample
+    return [InriaSample(Path(f"{c}{i}.tif"), Path(f"{c}{i}.tif"), c)
+            for c in cities for i in (1, 2)]
+
+
+def test_holdout_cities_excluded_even_if_present_in_train_dir():
+    samples = _fake_samples(INRIA_CITIES)          # all 5 cities "on disk"
+    train, val = spatial_split_by_city(samples)
+    assert {s.city for s in train} == set(TRAIN_CITIES)
+    assert {s.city for s in val} == {"kitsap"}
+    assert not ({s.city for s in train + val} & set(HOLDOUT_CITIES))
+
+
+def test_train_cities_none_still_excludes_holdout_and_val():
+    train, val = spatial_split_by_city(_fake_samples(INRIA_CITIES), train_cities=None)
+    assert {s.city for s in train} == {"austin", "chicago"}
+
+
+def test_overlapping_city_roles_raise():
+    with pytest.raises(ValueError):
+        check_city_roles(["austin", "vienna"], "kitsap", HOLDOUT_CITIES)
+    with pytest.raises(ValueError):
+        check_city_roles(TRAIN_CITIES, "vienna", HOLDOUT_CITIES)
+    with pytest.raises(ValueError):
+        spatial_split_by_city(_fake_samples(INRIA_CITIES), val_city="austin")
+
+
+def test_stale_pretiled_set_with_holdout_city_is_rejected(tmp_path):
+    import json
+    (tmp_path / "manifest.json").write_text(json.dumps({
+        "austin1_0000_0000": {"city": "austin"},
+        "vienna3_0000_0000": {"city": "vienna"},
+    }))
+    with pytest.raises(RuntimeError, match="vienna"):
+        verify_pretiled_cities(tmp_path, TRAIN_CITIES)
+
+
+def test_clean_pretiled_set_and_missing_manifest(tmp_path):
+    import json
+    with pytest.raises(FileNotFoundError):
+        verify_pretiled_cities(tmp_path, TRAIN_CITIES)
+    (tmp_path / "manifest.json").write_text(json.dumps({"a": {"city": "chicago"}}))
+    verify_pretiled_cities(tmp_path, TRAIN_CITIES)   # no exception
+
+
+def test_list_holdout_samples(tmp_path):
+    ho = tmp_path / "test_holdout"
+    for sub in ("images", "gt"):
+        (ho / sub).mkdir(parents=True)
+    for name in ("vienna1.tif", "tyrol-w2.tif"):
+        (ho / "images" / name).write_bytes(b"")
+        (ho / "gt" / name).write_bytes(b"")
+    (ho / "images" / "vienna9.tif").write_bytes(b"")      # no gt -> skipped
+    samples = list_holdout_samples(tmp_path)
+    assert {s.city for s in samples} == {"vienna", "tyrol-w"}
+    assert len(samples) == 2
+
+
+def test_list_holdout_samples_rejects_other_cities(tmp_path):
+    ho = tmp_path / "test_holdout"
+    for sub in ("images", "gt"):
+        (ho / sub).mkdir(parents=True)
+        (ho / sub / "austin1.tif").write_bytes(b"")
+    with pytest.raises(ValueError):
+        list_holdout_samples(tmp_path)
+    with pytest.raises(FileNotFoundError):
+        list_holdout_samples(tmp_path / "missing")

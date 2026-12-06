@@ -1,4 +1,4 @@
-﻿# SAM-Geo (zero-shot; no fine-tuning).
+# SAM-Geo (zero-shot; no fine-tuning).
 model:
   name: samgeo
   arch: samgeo

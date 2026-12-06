@@ -1,4 +1,4 @@
-﻿"""Tests for src/models.py. All tests use encoder_weights=None (no download)."""
+"""Tests for src/models.py. All tests use encoder_weights=None (no download)."""
 import pytest
 import torch
 

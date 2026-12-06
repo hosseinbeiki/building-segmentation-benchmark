@@ -1,4 +1,4 @@
-﻿"""Smoke tests: verify dependencies and core modules import correctly."""
+"""Smoke tests: verify dependencies and core modules import correctly."""
 import importlib
 from pathlib import Path
 

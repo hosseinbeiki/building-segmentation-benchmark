@@ -1,0 +1,12 @@
+{
+  "model": "unetpp_seed2024",
+  "params": 26078609,
+  "size_mb": 99.48,
+  "best_epoch": 9,
+  "best_metric": 0.5541797078783728,
+  "metric_name": "val_iou",
+  "device": "cuda",
+  "epochs_run": 19,
+  "checkpoints_dir": "E:\\Hossein\\Projects\\A2\\checkpoints\\unetpp_seed2024",
+  "logs_dir": "E:\\Hossein\\Projects\\A2\\logs\\unetpp_seed2024"
+}
