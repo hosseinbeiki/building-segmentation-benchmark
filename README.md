@@ -670,7 +670,7 @@ building-segmentation-benchmark/
 |   |-- measure_flops.py, benchmark_latency.py
 |   |-- measure_sam_and_compare.py, sam_zeroshot.py
 |-- scripts/               # prepare_holdout, aggregate_multiseed, collect_run_summaries, plot_val_curves
-|-- tests/                 # 79 pytest tests (incl. split-leakage guards)
+|-- tests/                 # 80 pytest tests (incl. split-leakage guards)
 |-- docs/                  # TECHNICAL_SUMMARY, DETAILED_RESULTS, split.md, splits/, figures/
 |-- results/               # tracked: metrics.csv/json, extended/, runs/
 |-- data/README.md         # data layout and download steps (data/ itself is gitignored)

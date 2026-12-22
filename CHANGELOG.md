@@ -17,7 +17,7 @@ Corrections of earlier mistakes are listed explicitly.
   checks the per-seed values against the older `all_multiseed_summary.json`.
   The earlier `a1-a4`, `b1`, `b2`, `b4`, `all_multiseed_summary` and
   `cnn_multiseed_eval` files had no generating script and are superseded.
-- 3 tests added for the aggregation (79 in total).
+- 4 tests added for the aggregation (80 in total).
 
 ### Verified (review round 4)
 - Re-training `unet_seed2024` from scratch reproduced the original run exactly
@@ -56,7 +56,7 @@ Corrections of earlier mistakes are listed explicitly.
   "everything else identical" claim, added the checkpoint-selection caveat
   (best_epoch 1–2 in three CNN runs) and `results/runs/` pointers.
 - Added `scripts/collect_run_summaries.py` and `scripts/plot_val_curves.py`.
-- Removed `results/metrics.csv.bak`; test count is now 79 (see below).
+- Removed `results/metrics.csv.bak`.
 
 ### Fixed (post-review)
 - **Latency numbers in §7.1** now come from a single dedicated benchmark

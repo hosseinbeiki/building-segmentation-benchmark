@@ -1,3 +1,0 @@
-epoch,train_loss,lr,val_iou,val_dice,val_precision,val_recall,val_boundary_iou,epoch_time_s,best_so_far
-1,0.622745,5.000000e-04,0.148039,0.248538,0.304840,0.224161,0.081013,0.5,yes
-2,0.468496,0.000000e+00,0.369316,0.522061,0.369375,0.999790,0.005024,0.1,yes
